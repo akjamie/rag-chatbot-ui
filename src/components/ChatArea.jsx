@@ -5,10 +5,11 @@ import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import {getChatHistory, sendChatQuery, updateMessageLike} from '../services/api';
+import {getChatHistory, streamChatQuery, updateMessageLike} from '../services/api';
 import {keyframes, styled} from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
 const typingAnimation = keyframes`
   0% { opacity: .2; }
@@ -34,8 +35,19 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const [input, setInput] = useState('');
   const [currentSession, setCurrentSession] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [streamStatus, setStreamStatus] = useState('');
+  const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
+
+  const handleStopStreaming = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setIsLoading(false);
+      setStreamStatus('');
+    }
+  };
   const [toast, setToast] = useState({
     open: false,
     message: '',
@@ -83,45 +95,33 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       if (history?.messages) {
         const formattedMessages = history.messages.map(msg => {
           try {
-            let parsed;
-            if (typeof msg.response === 'string') {
-              // Try to detect if it's already a stringified JSON object
-              if (msg.response.trim().startsWith('{') && msg.response.trim().endsWith('}')) {
-                try {
-                  parsed = JSON.parse(msg.response.replace(/'/g, '"'));
-                } catch (jsonError) {
-                  // If JSON parse fails, try eval
-                  try {
-                    parsed = eval(`(${msg.response})`);
-                  } catch (evalError) {
-                    console.error('Parse attempts failed:', { jsonError, evalError });
-                    parsed = {
-                      answer: msg.response,
-                      suggested_questions: [],
-                      citations: [],
-                      metadata: { output_format: 'text' }
-                    };
-                  }
+            let parsed = {
+              answer: typeof msg.response === 'string' ? msg.response : String(msg.response ?? ''),
+              suggested_questions: Array.isArray(msg.suggested_questions) ? msg.suggested_questions : [],
+              citations: Array.isArray(msg.citations) ? msg.citations : [],
+              metadata: msg.metadata && typeof msg.metadata === 'object' ? msg.metadata : { output_format: 'text' },
+            };
+
+            // Safe fallback only for legacy rows that stored JSON inside msg.response
+            if (
+              typeof msg.response === 'string' &&
+              msg.response.trim().startsWith('{') &&
+              msg.response.trim().endsWith('}') &&
+              parsed.citations.length === 0
+            ) {
+              try {
+                const legacy = JSON.parse(msg.response);
+                if (legacy && typeof legacy === 'object' && typeof legacy.answer === 'string') {
+                  parsed = {
+                    answer: legacy.answer,
+                    suggested_questions: Array.isArray(legacy.suggested_questions) ? legacy.suggested_questions : parsed.suggested_questions,
+                    citations: Array.isArray(legacy.citations) ? legacy.citations : parsed.citations,
+                    metadata: legacy.metadata || parsed.metadata,
+                  };
                 }
-              } else {
-                // Not a JSON-like string, treat as plain text
-                parsed = {
-                  answer: msg.response,
-                  suggested_questions: [],
-                  citations: [],
-                  metadata: { output_format: 'text' }
-                };
+              } catch {
+                // Keep plain text answer if not valid JSON
               }
-            } else if (typeof msg.response === 'object' && msg.response !== null) {
-              // Already an object, use it directly
-              parsed = msg.response;
-            } else {
-              parsed = {
-                answer: String(msg.response),
-                suggested_questions: [],
-                citations: [],
-                metadata: { output_format: 'text' }
-              };
             }
 
             // Clean up the answer if needed
@@ -235,6 +235,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     }
 
     setIsLoading(true);
+    const controller = new AbortController();
+    if (abortControllerRef?.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = controller;
 
     try {
       const headers = {
@@ -242,50 +247,82 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         'X-Session-Id': currentSession?.session_id || ''
       };
 
-      const response = await sendChatQuery(userMessage, headers);
-      
-      // Extract session ID from response if this is a new chat
-      const sessionId = response.customHeaders?.['X-Session-Id'] || currentSession?.session_id;
-      const responseRequestId = response.customHeaders?.['X-Request-Id'];
-      
-      // Get the response data - directly use the data structure from API
-      const parsed = response.data.data;
-      console.log('Response data:', parsed); // Debug log
+      let streamedAnswer = '';
+      let streamError = null;
 
-      // If this is a new chat (no current session), set up the new session
-      if (!currentSession?.session_id && sessionId) {
-        const newSession = {
-          session_id: sessionId,
-          user_id: user.id
-        };
-        setCurrentSession(newSession);
-        if (onNewSession) {
-          onNewSession(newSession);
-        }
+      const streamMeta = await streamChatQuery(
+        userMessage,
+        headers,
+        {
+          onStatus: (statusEvt) => {
+            setStreamStatus(statusEvt?.label || statusEvt?.step || '');
+          },
+          onCitations: (citations) => {
+            setMessages(prev => prev.map(msg =>
+              msg.request_id === tempRequestId
+                ? { ...msg, citations: Array.isArray(citations) ? citations : [] }
+                : msg
+            ));
+          },
+          onToken: (delta) => {
+            streamedAnswer += delta;
+            setMessages(prev => prev.map(msg =>
+              msg.request_id === tempRequestId
+                ? { ...msg, response: streamedAnswer }
+                : msg
+            ));
+          },
+          onFinal: (finalEvt) => {
+            const parsed = finalEvt?.data || {};
+            const sessionId = finalEvt?.customHeaders?.['X-Session-Id'] || currentSession?.session_id;
+            const responseRequestId = finalEvt?.customHeaders?.['X-Request-Id'] || tempRequestId;
+
+            if (!currentSession?.session_id && sessionId) {
+              const newSession = { session_id: sessionId, user_id: user.id };
+              setCurrentSession(newSession);
+              onNewSession?.(newSession);
+            }
+
+            setMessages(prev => prev.map(msg =>
+              msg.request_id === tempRequestId
+                ? {
+                    ...msg,
+                    response: parsed.answer ?? streamedAnswer,
+                    request_id: responseRequestId,
+                    session_id: sessionId,
+                    suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
+                    citations: Array.isArray(parsed.citations) ? parsed.citations : msg.citations || [],
+                    error: false,
+                    httpStatus: 200,
+                    output_format: parsed.metadata?.output_format || 'text'
+                  }
+                : msg
+            ));
+          },
+          onError: (errEvt) => {
+            streamError = errEvt?.error_message || 'Streaming error occurred.';
+          },
+        },
+        controller.signal
+      );
+
+      if (streamError) {
+        throw new Error(streamError);
       }
 
-      // Clean up only the answer string
-      let cleanedAnswer = parsed.answer;
-
-      // Update message with processed response
-      setMessages(prev => prev.map(msg => 
-        msg.request_id === tempRequestId
-          ? {
-              ...msg,
-              response: cleanedAnswer,
-              request_id: responseRequestId,
-              session_id: sessionId,
-              suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
-              citations: Array.isArray(parsed.citations) ? parsed.citations : [],
-              error: false,
-              httpStatus: response.status || 200,
-              output_format: parsed.metadata?.output_format || 'text'
-            }
-          : msg
-      ));
+      const sessionId = streamMeta?.customHeaders?.['X-Session-Id'] || currentSession?.session_id;
+      if (!currentSession?.session_id && sessionId) {
+        const newSession = { session_id: sessionId, user_id: user.id };
+        setCurrentSession(newSession);
+        onNewSession?.(newSession);
+      }
 
     } catch (error) {
-      const httpStatus = error.response?.status || 500;
+      if (error.name === 'AbortError') {
+        setStreamStatus('');
+        return;
+      }
+      const httpStatus = error.status || error.response?.status || 500;
       let errorMessage;
       
       // Handle structured error response
@@ -502,27 +539,34 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                       flexDirection: 'column',
                       gap: 0.5 
                     }}>
-                      {message.citations.map((citation, index) => (
-                        <Link
-                          key={index}
-                          href={citation}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          sx={{
-                            color: 'primary.main',
-                            fontSize: '0.8125rem',
-                            textDecoration: 'none',
-                            '&:hover': {
-                              textDecoration: 'underline'
-                            },
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5
-                          }}
-                        >
-                          {citation}
-                        </Link>
-                      ))}
+                      {message.citations.map((citation, index) => {
+                        const isObj = citation && typeof citation === 'object';
+                        const href = isObj ? (citation.source || citation.url || '#') : citation;
+                        const label = isObj
+                          ? `[${citation.marker || index + 1}] ${citation.title || citation.source || 'Source'}${citation.page_no ? ` (p.${citation.page_no})` : ''}`
+                          : citation;
+                        return (
+                          <Link
+                            key={index}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            sx={{
+                              color: 'primary.main',
+                              fontSize: '0.8125rem',
+                              textDecoration: 'none',
+                              '&:hover': {
+                                textDecoration: 'underline'
+                              },
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 0.5
+                            }}
+                          >
+                            {label}
+                          </Link>
+                        );
+                      })}
                     </Box>
                   </Box>
                 )}
@@ -772,7 +816,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 gap: 1
               }}
             >
-              <Typography color="text.secondary">AI is thinking</Typography>
+              <Typography color="text.secondary">{streamStatus || 'AI is thinking'}</Typography>
               <Box sx={{ display: 'flex', alignItems: 'center' }}>
                 <span className="typing-dot">.</span>
                 <span className="typing-dot">.</span>
@@ -827,29 +871,44 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }}
           InputProps={{
             endAdornment: (
-              <Box sx={{ display: 'flex', gap: 1, mr: 1 }}>
-                <IconButton 
-                  type="submit" 
-                  aria-label="Send message"
-                  disabled={!input.trim() || isLoading}
-                  sx={{ 
-                    bgcolor: 'primary.main',
-                    color: '#ffffff',
-                    '&:hover': {
-                      bgcolor: 'primary.dark'
-                    },
-                    '&.Mui-disabled': {
-                      bgcolor: theme => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.12)' 
-                        : 'rgba(0, 0, 0, 0.12)',
-                      color: theme => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.3)' 
-                        : 'rgba(0, 0, 0, 0.3)'
-                    }
-                  }}
-                >
-                  <SendIcon />
-                </IconButton>
+              <Box sx={{ display: 'flex', gap: 1, mr: 1, alignItems: 'center' }}>
+                {isLoading ? (
+                  <IconButton
+                    type="button"
+                    aria-label="Stop generating"
+                    onClick={handleStopStreaming}
+                    sx={{
+                      bgcolor: 'action.hover',
+                      color: 'text.primary',
+                      '&:hover': { bgcolor: 'action.selected' }
+                    }}
+                  >
+                    <StopCircleOutlinedIcon />
+                  </IconButton>
+                ) : (
+                  <IconButton 
+                    type="submit" 
+                    aria-label="Send message"
+                    disabled={!input.trim() || isLoading}
+                    sx={{ 
+                      bgcolor: 'primary.main',
+                      color: '#ffffff',
+                      '&:hover': {
+                        bgcolor: 'primary.dark'
+                      },
+                      '&.Mui-disabled': {
+                        bgcolor: theme => theme.palette.mode === 'dark' 
+                          ? 'rgba(255, 255, 255, 0.12)' 
+                          : 'rgba(0, 0, 0, 0.12)',
+                        color: theme => theme.palette.mode === 'dark' 
+                          ? 'rgba(255, 255, 255, 0.3)' 
+                          : 'rgba(0, 0, 0, 0.3)'
+                      }
+                    }}
+                  >
+                    <SendIcon />
+                  </IconButton>
+                )}
               </Box>
             )
           }}

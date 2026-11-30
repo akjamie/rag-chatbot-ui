@@ -250,6 +250,116 @@ export const sendChatQuery = async (userInput, headers = {}) => {
   }
 };
 
+/**
+ * Stream typed SSE events (status, citations, token, final, error, done) via fetch + ReadableStream.
+ */
+export const streamChatQuery = async (
+  userInput,
+  headers = {},
+  callbacks = {},
+  signal = undefined
+) => {
+  const token = localStorage.getItem('token');
+  const user = getCurrentUser();
+  const reqHeaders = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+    ...headers,
+  };
+  if (token) {
+    reqHeaders.Authorization = `Bearer ${token}`;
+  }
+  if (user?.id && !reqHeaders['X-User-Id']) {
+    reqHeaders['X-User-Id'] = user.id;
+  }
+
+  const baseUrl = (CHAT_API_HOST || '').replace(/\/$/, '');
+  const response = await fetch(`${baseUrl}/chat/stream`, {
+    method: 'POST',
+    headers: reqHeaders,
+    body: JSON.stringify({ user_input: userInput }),
+    signal,
+  });
+
+  if (!response.ok) {
+    const err = new Error(`Stream request failed with status ${response.status}`);
+    err.status = response.status;
+    throw err;
+  }
+
+  const customHeaders = {
+    'X-Session-Id': response.headers?.get?.('x-session-id') || response.headers?.get?.('X-Session-Id'),
+    'X-Request-Id': response.headers?.get?.('x-request-id') || response.headers?.get?.('X-Request-Id'),
+    'X-User-Id': response.headers?.get?.('x-user-id') || response.headers?.get?.('X-User-Id'),
+  };
+
+  if (!response.body) {
+    return { customHeaders };
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  const dispatchFrame = (rawFrame) => {
+    const lines = rawFrame.split(/\r?\n/);
+    let eventName = 'message';
+    const dataLines = [];
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join('\n');
+    if (rawData === '[DONE]' || eventName === 'done') {
+      callbacks.onDone?.({ customHeaders });
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      parsed = rawData;
+    }
+    if (eventName === 'status') {
+      callbacks.onStatus?.(parsed);
+    } else if (eventName === 'citations') {
+      callbacks.onCitations?.(parsed?.citations || []);
+    } else if (eventName === 'token') {
+      callbacks.onToken?.(parsed?.delta ?? parsed?.content ?? '');
+    } else if (eventName === 'final') {
+      callbacks.onFinal?.({ ...(parsed || {}), customHeaders });
+    } else if (eventName === 'error') {
+      callbacks.onError?.(parsed);
+    }
+  };
+
+  let doneReading = false;
+  while (!doneReading) {
+    const { value, done } = await reader.read();
+    if (done) {
+      doneReading = true;
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() || '';
+    for (const frame of frames) {
+      if (frame.trim()) {
+        dispatchFrame(frame);
+      }
+    }
+  }
+  if (buffer.trim()) {
+    dispatchFrame(buffer);
+  }
+
+  return { customHeaders };
+};
+
 export const uploadDocument = async (formData, userId) => {
   try {
     // Log FormData contents for debugging
