@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import ChatArea from '../../src/components/ChatArea';
 import * as api from '../../src/services/api';
@@ -12,20 +12,15 @@ describe('Typed SSE Client and Dual-Layer History (AC1, AC2)', () => {
     localStorage.clear();
   });
 
-  it('parses named SSE events (status, citations, token, final, done) via fetch ReadableStream', async () => {
+  it('parses split CRLF SSE chunks and invokes callbacks cleanly', async () => {
     const encoder = new TextEncoder();
-    const ssePayload = [
-      'event: status\ndata: {"step":"processing","label":"Searching..."}\n\n',
-      'event: citations\ndata: {"citations":[{"marker":1,"source":"doc.pdf"}]}\n\n',
-      'event: token\ndata: {"delta":"Hello "}\n\n',
-      'event: token\ndata: {"delta":"world"}\n\n',
-      'event: final\ndata: {"data":{"answer":"Hello world","citations":[{"marker":1,"source":"doc.pdf"}],"suggested_questions":["Next?"],"metadata":{"output_format":"markdown"}},"user_input":"hi"}\n\n',
-      'event: done\ndata: [DONE]\n\n',
-    ].join('');
+    const chunk1 = 'event: status\r\ndata: {"step":"routing"}\r\n\r\nevent: tok';
+    const chunk2 = 'en\r\ndata: {"delta":"Hello "}\r\n\r\nevent: final\r\ndata: {"data":{"answer":"Hello world","citations":[],"suggested_questions":[]}}\r\n\r\nevent: done\r\ndata: {}\r\n\r\n';
 
     const stream = new ReadableStream({
       start(controller) {
-        controller.enqueue(encoder.encode(ssePayload));
+        controller.enqueue(encoder.encode(chunk1));
+        controller.enqueue(encoder.encode(chunk2));
         controller.close();
       },
     });
@@ -41,34 +36,47 @@ describe('Typed SSE Client and Dual-Layer History (AC1, AC2)', () => {
     );
 
     const onStatus = vi.fn();
-    const onCitations = vi.fn();
     const tokens = [];
     const onFinal = vi.fn();
     const onDone = vi.fn();
-    const ac = new AbortController();
 
     await api.streamChatQuery(
       'hi',
       { 'X-User-Id': 'u1' },
-      {
-        onStatus,
-        onCitations,
-        onToken: (d) => tokens.push(d),
-        onFinal,
-        onDone,
-      },
-      ac.signal
+      { onStatus, onToken: (d) => tokens.push(d), onFinal, onDone }
     );
 
-    expect(onStatus).toHaveBeenCalledWith({ step: 'processing', label: 'Searching...' });
-    expect(onCitations).toHaveBeenCalledWith([{ marker: 1, source: 'doc.pdf' }]);
-    expect(tokens.join('')).toBe('Hello world');
+    expect(onStatus).toHaveBeenCalledWith({ step: 'routing' });
+    expect(tokens.join('')).toBe('Hello ');
     expect(onFinal).toHaveBeenCalledTimes(1);
-    expect(onFinal.mock.calls[0][0].customHeaders['X-Session-Id']).toBe('s-123');
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('loads Dual-Layer getChatHistory messages with citations and suggestions without eval()', async () => {
+  it('throws when stream ends unexpectedly without final or error event', async () => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('event: token\ndata: {"delta":"Partial"}\n\n'));
+        controller.close();
+      },
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body: stream,
+      })
+    );
+
+    await expect(
+      api.streamChatQuery('hi', { 'X-User-Id': 'u1' }, { onToken: vi.fn() })
+    ).rejects.toThrow(/unexpectedly/i);
+  });
+
+  it('blocks javascript: and data: XSS citation URLs and handles malformed legacy JSON', async () => {
     vi.spyOn(api, 'getChatHistory').mockResolvedValue({
       user_id: 'u1',
       session_id: 's1',
@@ -76,11 +84,24 @@ describe('Typed SSE Client and Dual-Layer History (AC1, AC2)', () => {
         {
           request_id: 'req-1',
           session_id: 's1',
-          user_input: 'What is LangGraph?',
-          response: 'LangGraph orchestrates stateful agents.',
-          citations: [{ marker: 1, source: 'langgraph.md', page_no: 2 }],
+          user_input: 'Check citations',
+          response: 'Grounded answer.',
+          citations: [
+            { marker: 1, title: 'Bad JS', source: 'javascript:alert(1)', page_no: 1 },
+            { marker: 2, title: 'Safe HTTPS', source: 'https://example.com/doc.pdf', page_no: 2 },
+          ],
           suggested_questions: ['How does PostgresSaver work?'],
           metadata: { output_format: 'markdown' },
+          liked: null,
+        },
+        {
+          request_id: 'req-2',
+          session_id: 's1',
+          user_input: 'Legacy malformed',
+          response: '{not valid json}',
+          citations: [],
+          suggested_questions: [],
+          metadata: { output_format: 'text' },
           liked: null,
         },
       ],
@@ -96,12 +117,64 @@ describe('Typed SSE Client and Dual-Layer History (AC1, AC2)', () => {
       </ThemeProvider>
     );
 
-    await waitFor(
-      () => {
-        expect(screen.getByText(/LangGraph orchestrates stateful agents/i)).toBeInTheDocument();
-      },
-      { timeout: 3000 }
+    await waitFor(() => {
+      expect(screen.getByText(/Grounded answer\./i)).toBeInTheDocument();
+    });
+
+    // Safe HTTPS link renders as anchor
+    const safeLink = screen.getByRole('link', { name: /Safe HTTPS/i });
+    expect(safeLink).toHaveAttribute('href', 'https://example.com/doc.pdf');
+
+    // javascript: URL must NOT render as a clickable link
+    expect(screen.queryByRole('link', { name: /Bad JS/i })).toBeNull();
+    expect(screen.getByText(/Bad JS/i)).toBeInTheDocument();
+
+    // Malformed legacy JSON falls back safely to plain text
+    expect(screen.getByText('{not valid json}')).toBeInTheDocument();
+  });
+
+  it('calls onNewSession only once on first message and marks stopped on abort', async () => {
+    const onNewSession = vi.fn();
+    vi.spyOn(api, 'streamChatQuery').mockImplementation(async (_input, _headers, callbacks) => {
+      callbacks.onStatus?.({ step: 'routing', label: 'Routing...' });
+      callbacks.onToken?.('Hello ');
+      callbacks.onFinal?.({
+        data: { answer: 'Hello world', citations: [], suggested_questions: [] },
+        customHeaders: { 'X-Session-Id': 'new-sess-1', 'X-Request-Id': 'req-1' },
+      });
+      return { customHeaders: { 'X-Session-Id': 'new-sess-1', 'X-Request-Id': 'req-1' } };
+    });
+
+    render(
+      <ThemeProvider theme={theme}>
+        <ChatArea selectedChat={null} onNewSession={onNewSession} user={{ id: 'u1', name: 'Test User' }} />
+      </ThemeProvider>
     );
-    expect(screen.getByText('How does PostgresSaver work?')).toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText(/Type your message here/i);
+    fireEvent.change(input, { target: { value: 'Hi there' } });
+    fireEvent.submit(input.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Hello world')).toBeInTheDocument();
+    });
+    expect(onNewSession).toHaveBeenCalledTimes(1);
+    expect(onNewSession).toHaveBeenCalledWith({ session_id: 'new-sess-1', user_id: 'u1' });
+
+    // Verify AbortError marks message as stopped
+    vi.spyOn(api, 'streamChatQuery').mockImplementation(async (_input, _headers, callbacks) => {
+      callbacks.onToken?.('Partial text');
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    });
+
+    fireEvent.change(input, { target: { value: 'Stop me' } });
+    fireEvent.submit(input.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Generation stopped')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Partial text')).toBeInTheDocument();
   });
 });

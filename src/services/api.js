@@ -282,7 +282,14 @@ export const streamChatQuery = async (
   });
 
   if (!response.ok) {
-    const err = new Error(`Stream request failed with status ${response.status}`);
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+    }
+    const err = new Error(
+      response.status === 401
+        ? 'Session expired. Please sign in again.'
+        : `Stream request failed with status ${response.status}`
+    );
     err.status = response.status;
     throw err;
   }
@@ -294,12 +301,13 @@ export const streamChatQuery = async (
   };
 
   if (!response.body) {
-    return { customHeaders };
+    throw new Error('Stream response body is empty.');
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
+  let sawTerminalEvent = false;
 
   const dispatchFrame = (rawFrame) => {
     const lines = rawFrame.split(/\r?\n/);
@@ -331,8 +339,10 @@ export const streamChatQuery = async (
     } else if (eventName === 'token') {
       callbacks.onToken?.(parsed?.delta ?? parsed?.content ?? '');
     } else if (eventName === 'final') {
+      sawTerminalEvent = true;
       callbacks.onFinal?.({ ...(parsed || {}), customHeaders });
     } else if (eventName === 'error') {
+      sawTerminalEvent = true;
       callbacks.onError?.(parsed);
     }
   };
@@ -355,6 +365,10 @@ export const streamChatQuery = async (
   }
   if (buffer.trim()) {
     dispatchFrame(buffer);
+  }
+
+  if (!sawTerminalEvent && !signal?.aborted) {
+    throw new Error('Stream ended unexpectedly before completion.');
   }
 
   return { customHeaders };

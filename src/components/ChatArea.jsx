@@ -1,12 +1,12 @@
-import {useEffect, useRef, useState} from 'react';
-import {Alert, Avatar, Box, Button, IconButton, Paper, Snackbar, TextField, Typography, Link} from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Avatar, Box, Button, IconButton, Paper, Snackbar, TextField, Typography, Link } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import {getChatHistory, streamChatQuery, updateMessageLike} from '../services/api';
-import {keyframes, styled} from '@mui/material/styles';
+import { getChatHistory, streamChatQuery, updateMessageLike } from '../services/api';
+import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
@@ -29,6 +29,16 @@ const StyledChatArea = styled(Box)(({ theme }) => ({
     }
   }
 }));
+
+const getSafeCitationUrl = (raw) => {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+};
 
 function ChatArea({ selectedChat, onNewSession, user }) {
   const [messages, setMessages] = useState([]);
@@ -64,14 +74,20 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     console.log('Current session updated:', currentSession);
   }, [currentSession]);
 
-  // Watch for selectedChat changes or deletion
+  // Watch for selectedChat changes or deletion and abort any active stream
   useEffect(() => {
     const handleChatChange = async () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+        setIsLoading(false);
+        setStreamStatus('');
+      }
       // Clear messages first
       setMessages([]);
       setInput('');
       setCurrentSession(null);
-      
+
       // If there's a selected chat, load it
       if (selectedChat?.session_id?.trim()) {
         setCurrentSession({
@@ -87,11 +103,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
   const loadChatHistory = async (chatSessionId) => {
     if (!chatSessionId?.trim()) return;
-    
+
     try {
       setIsLoading(true);
       const history = await getChatHistory(chatSessionId);
-      
+
       if (history?.messages) {
         const formattedMessages = history.messages.map(msg => {
           try {
@@ -136,8 +152,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             }
 
             // Ensure arrays are properly handled
-            const suggested_questions = Array.isArray(parsed.suggested_questions) 
-              ? parsed.suggested_questions 
+            const suggested_questions = Array.isArray(parsed.suggested_questions)
+              ? parsed.suggested_questions
               : [];
 
             const citations = Array.isArray(parsed.citations)
@@ -212,15 +228,15 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     } else {
       // For existing chat or retry
       if (retryMessage) {
-        setMessages(prev => prev.map(msg => 
+        setMessages(prev => prev.map(msg =>
           msg.request_id === originalRequestId && msg.error
-            ? { 
-                ...msg, 
-                response: null, 
-                httpStatus: null, 
-                error: false,
-                request_id: tempRequestId
-              }
+            ? {
+              ...msg,
+              response: null,
+              httpStatus: null,
+              error: false,
+              request_id: tempRequestId
+            }
             : msg
         ));
       } else {
@@ -249,6 +265,16 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
       let streamedAnswer = '';
       let streamError = null;
+      let sessionInitialized = Boolean(currentSession?.session_id);
+
+      const ensureNewSession = (sessionId) => {
+        if (!sessionInitialized && sessionId) {
+          sessionInitialized = true;
+          const newSession = { session_id: sessionId, user_id: user.id };
+          setCurrentSession(newSession);
+          onNewSession?.(newSession);
+        }
+      };
 
       const streamMeta = await streamChatQuery(
         userMessage,
@@ -277,25 +303,22 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             const sessionId = finalEvt?.customHeaders?.['X-Session-Id'] || currentSession?.session_id;
             const responseRequestId = finalEvt?.customHeaders?.['X-Request-Id'] || tempRequestId;
 
-            if (!currentSession?.session_id && sessionId) {
-              const newSession = { session_id: sessionId, user_id: user.id };
-              setCurrentSession(newSession);
-              onNewSession?.(newSession);
-            }
+            ensureNewSession(sessionId);
 
             setMessages(prev => prev.map(msg =>
               msg.request_id === tempRequestId
                 ? {
-                    ...msg,
-                    response: parsed.answer ?? streamedAnswer,
-                    request_id: responseRequestId,
-                    session_id: sessionId,
-                    suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
-                    citations: Array.isArray(parsed.citations) ? parsed.citations : msg.citations || [],
-                    error: false,
-                    httpStatus: 200,
-                    output_format: parsed.metadata?.output_format || 'text'
-                  }
+                  ...msg,
+                  response: parsed.answer ?? streamedAnswer,
+                  request_id: responseRequestId,
+                  session_id: sessionId,
+                  suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
+                  citations: Array.isArray(parsed.citations) ? parsed.citations : msg.citations || [],
+                  error: false,
+                  stopped: false,
+                  httpStatus: 200,
+                  output_format: parsed.metadata?.output_format || 'text'
+                }
                 : msg
             ));
           },
@@ -310,45 +333,45 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         throw new Error(streamError);
       }
 
-      const sessionId = streamMeta?.customHeaders?.['X-Session-Id'] || currentSession?.session_id;
-      if (!currentSession?.session_id && sessionId) {
-        const newSession = { session_id: sessionId, user_id: user.id };
-        setCurrentSession(newSession);
-        onNewSession?.(newSession);
-      }
+      ensureNewSession(streamMeta?.customHeaders?.['X-Session-Id'] || currentSession?.session_id);
 
     } catch (error) {
       if (error.name === 'AbortError') {
         setStreamStatus('');
+        setMessages(prev => prev.map(msg =>
+          msg.request_id === tempRequestId
+            ? { ...msg, stopped: true }
+            : msg
+        ));
         return;
       }
       const httpStatus = error.status || error.response?.status || 500;
       let errorMessage;
-      
+
       // Handle structured error response
       if (error.response?.data?.error_message) {
-          errorMessage = error.response.data.error_message;
-          // If error message includes request ID, extract the main message
-          if (errorMessage.includes('Request ID:')) {
-              errorMessage = errorMessage.split('(Request ID:')[0].trim();
-          }
+        errorMessage = error.response.data.error_message;
+        // If error message includes request ID, extract the main message
+        if (errorMessage.includes('Request ID:')) {
+          errorMessage = errorMessage.split('(Request ID:')[0].trim();
+        }
       } else if (error.response?.data?.detail) {
-          errorMessage = error.response.data.detail;
+        errorMessage = error.response.data.detail;
       } else {
-          errorMessage = error.message || 'Request failed';
+        errorMessage = error.message || 'Request failed';
       }
 
       setMessages(prev => prev.map(msg =>
-          msg.request_id === tempRequestId
-              ? {
-                  ...msg,
-                  response: errorMessage,
-                  httpStatus: httpStatus,
-                  error: true,
-                  suggested_questions: [],
-                  citations: []
-              }
-              : msg
+        msg.request_id === tempRequestId
+          ? {
+            ...msg,
+            response: errorMessage,
+            httpStatus: httpStatus,
+            error: true,
+            suggested_questions: [],
+            citations: []
+          }
+          : msg
       ));
     } finally {
       setIsLoading(false);
@@ -358,7 +381,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const handleSuggestedQuestion = (question) => {
     // Generate a temporary request ID for the suggested question
     const tempRequestId = `temp_${Date.now()}`;
-    
+
     // Add the question as a user message first
     setMessages(prev => [...prev, {
       user_input: question,
@@ -367,7 +390,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       session_id: currentSession?.session_id,
       error: false
     }]);
-    
+
     // Pass both the question and the tempRequestId to handleSend
     handleSend(question, tempRequestId);  // Changed to pass tempRequestId as originalRequestId
   };
@@ -388,7 +411,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
       // Get the session ID from multiple possible sources
       const messageSessionId = message.session_id || currentSession?.session_id;
-      
+
       if (!messageSessionId) {
         console.error('No session ID found for message');
         setToast({
@@ -409,7 +432,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       await updateMessageLike(messageSessionId, messageId, liked);
 
       // Update the message in our local state
-      setMessages(prev => prev.map(msg => 
+      setMessages(prev => prev.map(msg =>
         msg.request_id === messageId
           ? { ...msg, liked }
           : msg
@@ -441,14 +464,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
     return (
       <Box sx={{ display: 'flex', mb: 2 }}>
-        <Box sx={{ 
+        <Box sx={{
           display: 'flex',
           alignItems: 'flex-start',
           gap: 2,
           maxWidth: '80%'
         }}>
-          <Avatar 
-            sx={{ 
+          <Avatar
+            sx={{
               bgcolor: isError ? 'error.main' : theme => theme.palette.mode === 'dark' ? '#2d2d2d' : '#f8fafc',
               color: isError ? '#fff' : theme => theme.palette.mode === 'dark' ? '#fff' : '#64748b',
               width: 32,
@@ -464,24 +487,24 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             sx={{
               p: 2,
               bgcolor: isError
-                ? theme => theme.palette.mode === 'dark' 
-                  ? 'rgba(255, 0, 0, 0.1)' 
+                ? theme => theme.palette.mode === 'dark'
+                  ? 'rgba(255, 0, 0, 0.1)'
                   : 'rgba(255, 0, 0, 0.05)'
-                : theme => theme.palette.mode === 'dark' 
-                  ? 'rgba(255, 255, 255, 0.03)' 
+                : theme => theme.palette.mode === 'dark'
+                  ? 'rgba(255, 255, 255, 0.03)'
                   : '#f8fafc',
               borderRadius: 2
             }}
           >
             {isError ? (
               <Box>
-                <Box sx={{ 
+                <Box sx={{
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 1
                 }}>
-                  <Typography 
-                    variant="body1" 
+                  <Typography
+                    variant="body1"
                     color="error.main"
                     sx={{ flex: 1, paddingTop: 0 }}
                   >
@@ -513,19 +536,19 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 </ReactMarkdown>
 
                 {message.citations?.length > 0 && (
-                  <Box 
-                    sx={{ 
+                  <Box
+                    sx={{
                       mt: 2,
                       p: 1.5,
                       borderRadius: 1,
-                      bgcolor: theme => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.05)' 
+                      bgcolor: theme => theme.palette.mode === 'dark'
+                        ? 'rgba(255, 255, 255, 0.05)'
                         : 'rgba(0, 0, 0, 0.03)',
                     }}
                   >
-                    <Typography 
-                      variant="caption" 
-                      sx={{ 
+                    <Typography
+                      variant="caption"
+                      sx={{
                         display: 'block',
                         mb: 1,
                         color: 'text.secondary',
@@ -534,21 +557,34 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     >
                       Citations:
                     </Typography>
-                    <Box sx={{ 
-                      display: 'flex', 
+                    <Box sx={{
+                      display: 'flex',
                       flexDirection: 'column',
-                      gap: 0.5 
+                      gap: 0.5
                     }}>
                       {message.citations.map((citation, index) => {
                         const isObj = citation && typeof citation === 'object';
-                        const href = isObj ? (citation.source || citation.url || '#') : citation;
+                        const rawHref = isObj ? (citation.source || citation.url) : citation;
+                        const safeHref = getSafeCitationUrl(rawHref);
                         const label = isObj
                           ? `[${citation.marker || index + 1}] ${citation.title || citation.source || 'Source'}${citation.page_no ? ` (p.${citation.page_no})` : ''}`
-                          : citation;
+                          : String(citation || '');
+                        const key = isObj ? (citation.chunk_id || citation.source || `cit-${index}`) : `cit-${index}`;
+                        if (!safeHref) {
+                          return (
+                            <Typography
+                              key={key}
+                              component="span"
+                              sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}
+                            >
+                              {label}
+                            </Typography>
+                          );
+                        }
                         return (
                           <Link
-                            key={index}
-                            href={href}
+                            key={key}
+                            href={safeHref}
                             target="_blank"
                             rel="noopener noreferrer"
                             sx={{
@@ -571,29 +607,35 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </Box>
                 )}
 
+                {message.stopped && (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                    Generation stopped
+                  </Typography>
+                )}
+
                 <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
-                  <IconButton 
+                  <IconButton
                     size="small"
                     aria-label="Like message"
                     onClick={() => handleLike(message.request_id, true)}
                     color={message.liked === true ? 'primary' : 'default'}
-                    sx={{ 
+                    sx={{
                       padding: '4px',  // Make button smaller
-                      '& .MuiSvgIcon-root': { 
+                      '& .MuiSvgIcon-root': {
                         fontSize: '0.9rem'  // Make icon smaller
                       }
                     }}
                   >
                     <ThumbUpAltIcon fontSize="small" />
                   </IconButton>
-                  <IconButton 
+                  <IconButton
                     size="small"
                     aria-label="Dislike message"
                     onClick={() => handleLike(message.request_id, false)}
                     color={message.liked === false ? 'primary' : 'default'}
-                    sx={{ 
+                    sx={{
                       padding: '4px',  // Make button smaller
-                      '& .MuiSvgIcon-root': { 
+                      '& .MuiSvgIcon-root': {
                         fontSize: '0.9rem'  // Make icon smaller
                       }
                     }}
@@ -624,7 +666,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   // Improved scroll to bottom function
   const scrollToBottom = () => {
     if (messagesEndRef.current && typeof messagesEndRef.current.scrollIntoView === 'function') {
-      messagesEndRef.current.scrollIntoView({ 
+      messagesEndRef.current.scrollIntoView({
         behavior: 'smooth',
         block: 'end'
       });
@@ -661,17 +703,17 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   }, []);
 
   return (
-    <StyledChatArea sx={{ 
-      display: 'flex', 
+    <StyledChatArea sx={{
+      display: 'flex',
       flexDirection: 'column',
       height: '100%',
       bgcolor: 'background.chat',
       position: 'relative'
     }}>
-      <Box 
+      <Box
         ref={messagesContainerRef}
-        sx={{ 
-          flexGrow: 1, 
+        sx={{
+          flexGrow: 1,
           overflow: 'auto',
           p: 3,
           display: 'flex',
@@ -700,34 +742,34 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 ml: '40px'  // Add left margin to align with AI response
               }}
             >
-              <Box sx={{ 
+              <Box sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 2,
                 maxWidth: '80%'
               }}>
-                <UserAvatar 
-                  name={user?.name || 'User'} 
-                  sx={{ 
+                <UserAvatar
+                  name={user?.name || 'User'}
+                  sx={{
                     width: 32,
                     height: 32,
                     marginLeft: '-40px'  // Pull avatar back to maintain alignment
-                  }} 
+                  }}
                 />
                 <Paper
                   elevation={0}
                   sx={{
                     p: 2,
-                    bgcolor: theme => theme.palette.mode === 'dark' 
+                    bgcolor: theme => theme.palette.mode === 'dark'
                       ? 'rgba(37, 99, 235, 0.1)'
                       : 'rgba(37, 99, 235, 0.05)',
                     color: 'text.primary',
                     borderRadius: 2
                   }}
                 >
-                  <Typography 
-                    variant="body1" 
-                    sx={{ 
+                  <Typography
+                    variant="body1"
+                    sx={{
                       px: 1,  // Add horizontal padding
                       pl: 0
                     }}
@@ -743,32 +785,32 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
             {/* Suggested Questions */}
             {message.suggested_questions?.length > 0 && (
-              <Box sx={{ 
-                display: 'flex', 
-                gap: 1, 
-                flexWrap: 'wrap', 
+              <Box sx={{
+                display: 'flex',
+                gap: 1,
+                flexWrap: 'wrap',
                 ml: 7,
                 mb: 2,
                 maxWidth: '80%'
               }}>
                 {message.suggested_questions.map((question, idx) => (
-                  <Button 
+                  <Button
                     key={idx}
                     variant="outlined"
                     size="small"
                     onClick={() => handleSuggestedQuestion(question)}
                     sx={{
                       borderRadius: '12px',
-                      borderColor: theme => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.08)' 
+                      borderColor: theme => theme.palette.mode === 'dark'
+                        ? 'rgba(255, 255, 255, 0.08)'
                         : 'rgba(0, 0, 0, 0.08)',
                       color: 'text.secondary',
-                      bgcolor: theme => theme.palette.mode === 'dark' 
-                        ? 'rgba(255, 255, 255, 0.02)' 
+                      bgcolor: theme => theme.palette.mode === 'dark'
+                        ? 'rgba(255, 255, 255, 0.02)'
                         : 'rgba(0, 0, 0, 0.01)',
                       '&:hover': {
-                        bgcolor: theme => theme.palette.mode === 'dark' 
-                          ? 'rgba(255, 255, 255, 0.05)' 
+                        bgcolor: theme => theme.palette.mode === 'dark'
+                          ? 'rgba(255, 255, 255, 0.05)'
                           : 'rgba(0, 0, 0, 0.03)',
                         borderColor: 'primary.main'
                       },
@@ -791,8 +833,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         {/* Show loading indicator after the last message */}
         {isLoading && (
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
-            <Avatar 
-              sx={{ 
+            <Avatar
+              sx={{
                 bgcolor: theme => theme.palette.mode === 'dark' ? '#2d2d2d' : '#f8fafc',
                 color: theme => theme.palette.mode === 'dark' ? '#fff' : '#64748b',
                 width: 32,
@@ -807,8 +849,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               elevation={0}
               sx={{
                 p: 2,
-                bgcolor: theme => theme.palette.mode === 'dark' 
-                  ? 'rgba(255, 255, 255, 0.03)' 
+                bgcolor: theme => theme.palette.mode === 'dark'
+                  ? 'rgba(255, 255, 255, 0.03)'
                   : '#f8fafc',
                 borderRadius: 2,
                 display: 'flex',
@@ -829,11 +871,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         <div ref={messagesEndRef} style={{ height: 1 }} />
       </Box>
 
-      <Box 
-        component="form" 
+      <Box
+        component="form"
         onSubmit={handleSubmit}
-        sx={{ 
-          p: 2, 
+        sx={{
+          p: 2,
           borderTop: 1,
           borderColor: 'divider',
           bgcolor: 'background.paper'
@@ -853,8 +895,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               borderRadius: '16px',
               bgcolor: theme => theme.palette.mode === 'dark' ? 'background.paper' : '#ffffff',
               '& fieldset': {
-                borderColor: theme => theme.palette.mode === 'dark' 
-                  ? 'rgba(255, 255, 255, 0.12)' 
+                borderColor: theme => theme.palette.mode === 'dark'
+                  ? 'rgba(255, 255, 255, 0.12)'
                   : 'rgba(0, 0, 0, 0.12)',
               },
               '&:hover fieldset': {
@@ -886,22 +928,22 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     <StopCircleOutlinedIcon />
                   </IconButton>
                 ) : (
-                  <IconButton 
-                    type="submit" 
+                  <IconButton
+                    type="submit"
                     aria-label="Send message"
                     disabled={!input.trim() || isLoading}
-                    sx={{ 
+                    sx={{
                       bgcolor: 'primary.main',
                       color: '#ffffff',
                       '&:hover': {
                         bgcolor: 'primary.dark'
                       },
                       '&.Mui-disabled': {
-                        bgcolor: theme => theme.palette.mode === 'dark' 
-                          ? 'rgba(255, 255, 255, 0.12)' 
+                        bgcolor: theme => theme.palette.mode === 'dark'
+                          ? 'rgba(255, 255, 255, 0.12)'
                           : 'rgba(0, 0, 0, 0.12)',
-                        color: theme => theme.palette.mode === 'dark' 
-                          ? 'rgba(255, 255, 255, 0.3)' 
+                        color: theme => theme.palette.mode === 'dark'
+                          ? 'rgba(255, 255, 255, 0.3)'
                           : 'rgba(0, 0, 0, 0.3)'
                       }
                     }}
