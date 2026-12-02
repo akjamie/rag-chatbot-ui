@@ -1,0 +1,9 @@
+schema: agentic-repo-change
+created: 2026-12-02
+requirement: "Clean, generous MUI v6 chat layout with collapsible execution path pill, inline citations, Right-Side Evidence Drawer, and structured refusal card"
+grillMode: "none"
+changeType: "chore"
+workflowMode: "spec-first"
+governanceMode: "supervised"
+level: "L2"
+levelReason: "Touches Graphify AST architectural hub: package.json (55 inbound refs)"

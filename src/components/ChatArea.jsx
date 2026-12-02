@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, IconButton, Paper, Snackbar, TextField, Typography, Link } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, IconButton, Link, Paper, Snackbar, TextField, Typography } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
@@ -8,6 +8,9 @@ import remarkGfm from 'remark-gfm';
 import { getChatHistory, streamChatQuery, updateMessageLike } from '../services/api';
 import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
+import ExecutionPathPill from './ExecutionPathPill';
+import EvidenceDrawer from './EvidenceDrawer';
+import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
@@ -30,22 +33,13 @@ const StyledChatArea = styled(Box)(({ theme }) => ({
   }
 }));
 
-const getSafeCitationUrl = (raw) => {
-  if (!raw || typeof raw !== 'string') return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-};
-
 function ChatArea({ selectedChat, onNewSession, user }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [currentSession, setCurrentSession] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [streamStatus, setStreamStatus] = useState('');
+  const [activeCitation, setActiveCitation] = useState(null);
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
@@ -160,6 +154,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               ? parsed.citations
               : [];
 
+            const { metadata, trace_summary, confidence, refusal } = extractTraceAndRefusal(parsed);
             return {
               user_input: msg.user_input,
               response: parsed.answer || msg.response,
@@ -168,7 +163,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               liked: msg.liked,
               suggested_questions,
               citations,
-              output_format: parsed.metadata?.output_format || 'text'
+              metadata,
+              trace_summary,
+              confidence,
+              refusal,
+              output_format: metadata?.output_format || 'text'
             };
           } catch (e) {
             console.error('Error processing message:', e, 'Original message:', msg);
@@ -305,6 +304,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
             ensureNewSession(sessionId);
 
+            const { metadata, trace_summary, confidence, refusal } = extractTraceAndRefusal(parsed);
             setMessages(prev => prev.map(msg =>
               msg.request_id === tempRequestId
                 ? {
@@ -314,10 +314,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   session_id: sessionId,
                   suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
                   citations: Array.isArray(parsed.citations) ? parsed.citations : msg.citations || [],
+                  trace_summary,
+                  confidence,
+                  refusal,
+                  metadata,
                   error: false,
                   stopped: false,
                   httpStatus: 200,
-                  output_format: parsed.metadata?.output_format || 'text'
+                  output_format: metadata?.output_format || 'text'
                 }
                 : msg
             ));
@@ -530,80 +534,83 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 </Box>
               </Box>
             ) : (
-              <Box>
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {message.response}
-                </ReactMarkdown>
+              <Box sx={{ lineHeight: 1.65 }}>
+                <ExecutionPathPill
+                  traceSummary={message.trace_summary || message.metadata?.trace_summary}
+                  confidence={message.confidence ?? message.metadata?.confidence}
+                />
+
+                {(message.refusal || message.metadata?.refusal) ? (
+                  <Alert
+                    severity="warning"
+                    variant="outlined"
+                    sx={{ mb: 1.5, borderRadius: 1.5, borderColor: 'divider' }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                      {(message.refusal || message.metadata?.refusal)?.code || 'INSUFFICIENT_EVIDENCE'}
+                    </Typography>
+                    <Typography variant="body2">
+                      {(message.refusal || message.metadata?.refusal)?.reason || message.response}
+                    </Typography>
+                  </Alert>
+                ) : (
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {message.response}
+                  </ReactMarkdown>
+                )}
 
                 {message.citations?.length > 0 && (
                   <Box
                     sx={{
                       mt: 2,
-                      p: 1.5,
-                      borderRadius: 1,
-                      bgcolor: theme => theme.palette.mode === 'dark'
-                        ? 'rgba(255, 255, 255, 0.05)'
-                        : 'rgba(0, 0, 0, 0.03)',
+                      pt: 1.25,
+                      borderTop: '1px solid',
+                      borderColor: 'divider',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 0.75,
+                      alignItems: 'center',
                     }}
                   >
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        display: 'block',
-                        mb: 1,
-                        color: 'text.secondary',
-                        fontWeight: 500
-                      }}
-                    >
-                      Citations:
+                    <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5, fontWeight: 500 }}>
+                      Sources:
                     </Typography>
-                    <Box sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 0.5
-                    }}>
-                      {message.citations.map((citation, index) => {
-                        const isObj = citation && typeof citation === 'object';
-                        const rawHref = isObj ? (citation.source || citation.url) : citation;
-                        const safeHref = getSafeCitationUrl(rawHref);
-                        const label = isObj
-                          ? `[${citation.marker || index + 1}] ${citation.title || citation.source || 'Source'}${citation.page_no ? ` (p.${citation.page_no})` : ''}`
-                          : String(citation || '');
-                        const key = isObj ? (citation.chunk_id || citation.source || `cit-${index}`) : `cit-${index}`;
-                        if (!safeHref) {
-                          return (
-                            <Typography
-                              key={key}
-                              component="span"
-                              sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}
-                            >
-                              {label}
-                            </Typography>
-                          );
-                        }
-                        return (
-                          <Link
-                            key={key}
-                            href={safeHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                    {message.citations.map((citation, index) => {
+                      const isObj = citation && typeof citation === 'object';
+                      const safeHref = resolveCitationHref(citation);
+                      const normalized = isObj
+                        ? { ...citation, marker: citation.marker || index + 1 }
+                        : { marker: index + 1, title: String(citation || ''), source: safeHref };
+                      const label = `[${normalized.marker}] ${normalized.title || normalized.source || 'Source'}${normalized.page_no ? ` · p.${normalized.page_no}` : ''}`;
+                      const key = normalized.chunk_id || normalized.doc_id || normalized.source || `cit-${index}`;
+                      return (
+                        <Box key={key} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            clickable
+                            onClick={() => setActiveCitation(normalized)}
+                            label={label}
                             sx={{
-                              color: 'primary.main',
-                              fontSize: '0.8125rem',
-                              textDecoration: 'none',
-                              '&:hover': {
-                                textDecoration: 'underline'
-                              },
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 0.5
+                              borderColor: 'divider',
+                              fontSize: '0.75rem',
+                              height: 26,
                             }}
-                          >
-                            {label}
-                          </Link>
-                        );
-                      })}
-                    </Box>
+                          />
+                          {safeHref && (
+                            <Link
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={label}
+                              sx={{ fontSize: '0.75rem', color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                            >
+                              ↗
+                            </Link>
+                          )}
+                        </Box>
+                      );
+                    })}
                   </Box>
                 )}
 
@@ -731,6 +738,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }
         }}
       >
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
         {messages.map((message, index) => (
           <Box key={index}>
             {/* User Message */}
@@ -793,14 +801,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 mb: 2,
                 maxWidth: '80%'
               }}>
-                {message.suggested_questions.map((question, idx) => (
+                {message.suggested_questions.slice(0, 3).map((question, idx) => (
                   <Button
                     key={idx}
                     variant="outlined"
                     size="small"
                     onClick={() => handleSuggestedQuestion(question)}
                     sx={{
-                      borderRadius: '12px',
+                      borderRadius: 999,
                       borderColor: theme => theme.palette.mode === 'dark'
                         ? 'rgba(255, 255, 255, 0.08)'
                         : 'rgba(0, 0, 0, 0.08)',
@@ -869,7 +877,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         )}
 
         <div ref={messagesEndRef} style={{ height: 1 }} />
+        </Box>
       </Box>
+
+      <EvidenceDrawer
+        open={Boolean(activeCitation)}
+        citation={activeCitation}
+        onClose={() => setActiveCitation(null)}
+      />
 
       <Box
         component="form"
