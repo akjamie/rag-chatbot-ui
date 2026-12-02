@@ -10,6 +10,7 @@ import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
 import ExecutionPathPill from './ExecutionPathPill';
 import EvidenceDrawer from './EvidenceDrawer';
+import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
@@ -31,16 +32,6 @@ const StyledChatArea = styled(Box)(({ theme }) => ({
     }
   }
 }));
-
-const getSafeCitationUrl = (raw) => {
-  if (!raw || typeof raw !== 'string') return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-};
 
 function ChatArea({ selectedChat, onNewSession, user }) {
   const [messages, setMessages] = useState([]);
@@ -163,6 +154,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               ? parsed.citations
               : [];
 
+            const { metadata, trace_summary, confidence, refusal } = extractTraceAndRefusal(parsed);
             return {
               user_input: msg.user_input,
               response: parsed.answer || msg.response,
@@ -171,11 +163,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               liked: msg.liked,
               suggested_questions,
               citations,
-              metadata: parsed.metadata || {},
-              trace_summary: parsed.metadata?.trace_summary || null,
-              confidence: parsed.metadata?.confidence ?? null,
-              refusal: parsed.metadata?.refusal || null,
-              output_format: parsed.metadata?.output_format || 'text'
+              metadata,
+              trace_summary,
+              confidence,
+              refusal,
+              output_format: metadata?.output_format || 'text'
             };
           } catch (e) {
             console.error('Error processing message:', e, 'Original message:', msg);
@@ -312,6 +304,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
             ensureNewSession(sessionId);
 
+            const { metadata, trace_summary, confidence, refusal } = extractTraceAndRefusal(parsed);
             setMessages(prev => prev.map(msg =>
               msg.request_id === tempRequestId
                 ? {
@@ -321,14 +314,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   session_id: sessionId,
                   suggested_questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
                   citations: Array.isArray(parsed.citations) ? parsed.citations : msg.citations || [],
-                  trace_summary: parsed.trace_summary || parsed.metadata?.trace_summary || null,
-                  confidence: parsed.confidence ?? parsed.metadata?.confidence ?? null,
-                  refusal: parsed.refusal || parsed.metadata?.refusal || null,
-                  metadata: parsed.metadata || {},
+                  trace_summary,
+                  confidence,
+                  refusal,
+                  metadata,
                   error: false,
                   stopped: false,
                   httpStatus: 200,
-                  output_format: parsed.metadata?.output_format || 'text'
+                  output_format: metadata?.output_format || 'text'
                 }
                 : msg
             ));
@@ -584,8 +577,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     </Typography>
                     {message.citations.map((citation, index) => {
                       const isObj = citation && typeof citation === 'object';
-                      const rawHref = isObj ? (citation.source || citation.url) : citation;
-                      const safeHref = getSafeCitationUrl(rawHref);
+                      const safeHref = resolveCitationHref(citation);
                       const normalized = isObj
                         ? { ...citation, marker: citation.marker || index + 1 }
                         : { marker: index + 1, title: String(citation || ''), source: safeHref };
@@ -746,6 +738,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }
         }}
       >
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
         {messages.map((message, index) => (
           <Box key={index}>
             {/* User Message */}
@@ -808,14 +801,14 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 mb: 2,
                 maxWidth: '80%'
               }}>
-                {message.suggested_questions.map((question, idx) => (
+                {message.suggested_questions.slice(0, 3).map((question, idx) => (
                   <Button
                     key={idx}
                     variant="outlined"
                     size="small"
                     onClick={() => handleSuggestedQuestion(question)}
                     sx={{
-                      borderRadius: '12px',
+                      borderRadius: 999,
                       borderColor: theme => theme.palette.mode === 'dark'
                         ? 'rgba(255, 255, 255, 0.08)'
                         : 'rgba(0, 0, 0, 0.08)',
@@ -884,6 +877,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         )}
 
         <div ref={messagesEndRef} style={{ height: 1 }} />
+        </Box>
       </Box>
 
       <EvidenceDrawer

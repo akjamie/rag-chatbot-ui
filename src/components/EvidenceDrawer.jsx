@@ -2,19 +2,10 @@ import { Box, Chip, Divider, Drawer, IconButton, Link, Stack, Typography } from 
 import CloseIcon from '@mui/icons-material/Close';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-
-const getSafeCitationUrl = (raw) => {
-  if (!raw || typeof raw !== 'string') return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-};
+import { resolveCitationHref } from '../utils/citations';
 
 function EvidenceDrawer({ open, citation, onClose }) {
-  const safeHref = getSafeCitationUrl(citation?.url || citation?.source);
+  const safeHref = resolveCitationHref(citation);
   const title = citation?.title || citation?.source || 'Source Evidence';
   const headingPath = citation?.heading_path;
   const pageNo = citation?.page_no;

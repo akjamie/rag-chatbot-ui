@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Chip, Collapse, Typography } from '@mui/material';
+import { Box, ButtonBase, Collapse, Typography } from '@mui/material';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -7,7 +7,8 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 function ExecutionPathPill({ traceSummary, confidence }) {
   const [expanded, setExpanded] = useState(false);
 
-  if (!traceSummary && typeof confidence !== 'number') {
+  const hasConfidence = typeof confidence === 'number';
+  if (!traceSummary && (!hasConfidence || confidence === 0)) {
     return null;
   }
 
@@ -19,30 +20,44 @@ function ExecutionPathPill({ traceSummary, confidence }) {
   if (docCount !== null) {
     parts.push(`${docCount} ${docCount === 1 ? 'source' : 'sources'}`);
   }
-  if (typeof confidence === 'number' && confidence > 0) {
+  if (hasConfidence) {
     parts.push(`${Math.round(confidence * 100)}% confidence`);
   }
 
+  const isExpandable = nodes.length > 0;
+
   return (
     <Box sx={{ mb: 1.25 }}>
-      <Chip
-        size="small"
-        variant="outlined"
-        icon={<AccountTreeOutlinedIcon sx={{ fontSize: 14 }} />}
-        deleteIcon={expanded ? <ExpandLessIcon sx={{ fontSize: 16 }} /> : <ExpandMoreIcon sx={{ fontSize: 16 }} />}
-        onDelete={nodes.length > 0 ? () => setExpanded((prev) => !prev) : undefined}
-        onClick={nodes.length > 0 ? () => setExpanded((prev) => !prev) : undefined}
-        label={parts.join(' · ')}
+      <ButtonBase
+        onClick={isExpandable ? () => setExpanded((prev) => !prev) : undefined}
+        disabled={!isExpandable}
+        aria-expanded={isExpandable ? expanded : undefined}
+        aria-label={isExpandable ? 'Toggle execution path' : undefined}
         sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 0.75,
+          px: 1.25,
+          py: 0.35,
+          borderRadius: 999,
+          border: '1px solid',
           borderColor: 'divider',
           color: 'text.secondary',
-          bgcolor: 'transparent',
           fontSize: '0.75rem',
-          height: 26,
-          '& .MuiChip-label': { px: 1 },
+          lineHeight: 1.4,
+          cursor: isExpandable ? 'pointer' : 'default',
+          '&:hover': isExpandable
+            ? { bgcolor: (theme) => (theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)') }
+            : undefined,
         }}
-      />
-      {nodes.length > 0 && (
+      >
+        <AccountTreeOutlinedIcon sx={{ fontSize: 14 }} />
+        <Typography component="span" variant="caption" sx={{ fontSize: '0.75rem', color: 'inherit' }}>
+          {parts.join(' · ')}
+        </Typography>
+        {isExpandable && (expanded ? <ExpandLessIcon sx={{ fontSize: 16 }} /> : <ExpandMoreIcon sx={{ fontSize: 16 }} />)}
+      </ButtonBase>
+      {isExpandable && (
         <Collapse in={expanded}>
           <Box
             sx={{
