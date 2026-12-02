@@ -104,7 +104,7 @@ const getStatusColor = (status) => {
   return 'default';
 };
 
-const Row = ({ row, onDelete, onRecertify, onReindex, onQuarantine }) => {
+const Row = ({ row, onDelete, onRecertify, onReindex, onQuarantine, actionDisabled }) => {
   const [open, setOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState(null);
   const freshness = getFreshnessInfo(row);
@@ -166,6 +166,7 @@ const Row = ({ row, onDelete, onRecertify, onReindex, onQuarantine }) => {
           <IconButton
             size="small"
             aria-label="Document actions"
+            disabled={actionDisabled}
             onClick={(e) => setMenuAnchor(e.currentTarget)}
           >
             <MoreVertIcon fontSize="small" />
@@ -375,6 +376,12 @@ function DocumentIndexPanel({ user }) {
   const [uploadCategory, setUploadCategory] = useState('file');
   const [uploading, setUploading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [actionPending, setActionPending] = useState(false);
+  const [quarantineDialog, setQuarantineDialog] = useState({
+    open: false,
+    documentId: null,
+    reason: 'Quarantined by operator'
+  });
   const [snippetTitle, setSnippetTitle] = useState('');
   const [snippetContent, setSnippetContent] = useState('');
 
@@ -579,13 +586,31 @@ function DocumentIndexPanel({ user }) {
   };
 
   const handleGovernanceAction = async (actionFn, successMsg) => {
+    if (actionPending) return;
     try {
+      setActionPending(true);
       await actionFn();
       setToast({ open: true, message: successMsg, severity: 'success' });
-      loadDocuments();
+      await loadDocuments();
     } catch (err) {
-      setToast({ open: true, message: err.message || 'Governance action failed', severity: 'error' });
+      const detail = err?.response?.data?.detail;
+      const msg =
+        (typeof detail === 'string' ? detail : detail?.message) ||
+        err?.message ||
+        'Governance action failed';
+      setToast({ open: true, message: msg, severity: 'error' });
+    } finally {
+      setActionPending(false);
     }
+  };
+
+  const handleQuarantineConfirm = async () => {
+    const { documentId, reason } = quarantineDialog;
+    setQuarantineDialog({ open: false, documentId: null, reason: 'Quarantined by operator' });
+    await handleGovernanceAction(
+      () => quarantineDocument(documentId, reason || 'Quarantined by operator'),
+      'Document quarantined'
+    );
   };
 
   return (
@@ -651,10 +676,14 @@ function DocumentIndexPanel({ user }) {
               width: 2,
               options: [
                 { value: 'all', label: 'All Status' },
+                { value: 'INDEXED', label: 'Indexed' },
+                { value: 'QUARANTINED', label: 'Quarantined' },
                 { value: 'PENDING', label: 'Pending' },
                 { value: 'IN_PROGRESS', label: 'In Progress' },
                 { value: 'FAILED', label: 'Failed' },
-                { value: 'COMPLETED', label: 'Completed' }
+                { value: 'COMPLETED', label: 'Completed' },
+                { value: 'ARCHIVED', label: 'Archived' },
+                { value: 'SUPERSEDED', label: 'Superseded' }
               ]
             },
             {
@@ -690,9 +719,14 @@ function DocumentIndexPanel({ user }) {
       </Box>
 
       {error && (
-        <Alert 
-          severity="error" 
-          sx={{ 
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={loadDocuments}>
+              Retry
+            </Button>
+          }
+          sx={{
             mb: 2,
             display: 'flex',
             alignItems: 'center'
@@ -734,6 +768,7 @@ function DocumentIndexPanel({ user }) {
                   <Row
                     key={row.id}
                     row={row}
+                    actionDisabled={actionPending}
                     onDelete={handleDeleteClick}
                     onRecertify={(id) =>
                       handleGovernanceAction(() => recertifyDocument(id), 'Document re-certified')
@@ -742,10 +777,11 @@ function DocumentIndexPanel({ user }) {
                       handleGovernanceAction(() => reindexDocument(id), 'Document queued for re-indexing')
                     }
                     onQuarantine={(id) =>
-                      handleGovernanceAction(
-                        () => quarantineDocument(id, 'Quarantined by operator'),
-                        'Document quarantined'
-                      )
+                      setQuarantineDialog({
+                        open: true,
+                        documentId: id,
+                        reason: 'Quarantined by operator'
+                      })
                     }
                   />
                 ))
@@ -987,6 +1023,37 @@ function DocumentIndexPanel({ user }) {
             autoFocus
           >
             {uploading ? 'Deleting Document...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={quarantineDialog.open}
+        onClose={() => setQuarantineDialog({ open: false, documentId: null, reason: 'Quarantined by operator' })}
+        aria-labelledby="quarantine-dialog-title"
+      >
+        <DialogTitle id="quarantine-dialog-title">Quarantine Document</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            Quarantining removes this document from active retrieval.
+          </Typography>
+          <TextField
+            fullWidth
+            size="small"
+            label="Quarantine Reason"
+            value={quarantineDialog.reason}
+            onChange={(e) => setQuarantineDialog((prev) => ({ ...prev, reason: e.target.value }))}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setQuarantineDialog({ open: false, documentId: null, reason: 'Quarantined by operator' })}
+            sx={{ color: 'text.secondary' }}
+          >
+            Cancel
+          </Button>
+          <Button onClick={handleQuarantineConfirm} color="warning" variant="contained">
+            Confirm Quarantine
           </Button>
         </DialogActions>
       </Dialog>

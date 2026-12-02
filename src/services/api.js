@@ -413,26 +413,26 @@ export const deleteDocumentIndexLog = async (logId) => {
 };
 
 export const recertifyDocument = async (id, payload = {}) => {
-  const user = getCurrentUser();
-  const response = await docLogApi.post(`/api/documents/${id}/recertify`, payload, {
-    headers: { 'X-User-Id': user.id }
-  });
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/recertify`,
+    payload
+  );
   return response.data;
 };
 
 export const reindexDocument = async (id) => {
-  const user = getCurrentUser();
-  const response = await docLogApi.post(`/api/documents/${id}/reindex`, {}, {
-    headers: { 'X-User-Id': user.id }
-  });
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/reindex`,
+    {}
+  );
   return response.data;
 };
 
 export const quarantineDocument = async (id, reason = '') => {
-  const user = getCurrentUser();
-  const response = await docLogApi.post(`/api/documents/${id}/quarantine`, { reason }, {
-    headers: { 'X-User-Id': user.id }
-  });
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/quarantine`,
+    { reason }
+  );
   return response.data;
 };
 
