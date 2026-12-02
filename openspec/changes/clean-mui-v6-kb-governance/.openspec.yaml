@@ -10,3 +10,5 @@ levelReason: "Touches Graphify AST architectural hub: package.json (60 inbound r
 targetBranch: "main"
 lastPrType: "spec"
 prUrl: "https://github.com/akjamie/rag-chatbot-ui/pull/9"
+specSha: 39dba38cc4a67b002416aac4155891a7b9b17c36
+status: ready_for_impl

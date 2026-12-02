@@ -412,6 +412,30 @@ export const deleteDocumentIndexLog = async (logId) => {
   return { success: true };
 };
 
+export const recertifyDocument = async (id, payload = {}) => {
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/recertify`,
+    payload
+  );
+  return response.data;
+};
+
+export const reindexDocument = async (id) => {
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/reindex`,
+    {}
+  );
+  return response.data;
+};
+
+export const quarantineDocument = async (id, reason = '') => {
+  const response = await docLogApi.post(
+    `/api/documents/${encodeURIComponent(id)}/quarantine`,
+    { reason }
+  );
+  return response.data;
+};
+
 export const updateMessageLike = async (sessionId, messageId, liked) => {
   try {
     const user = getCurrentUser();
