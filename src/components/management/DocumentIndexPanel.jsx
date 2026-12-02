@@ -30,16 +30,25 @@ import {
   CircularProgress,
   Snackbar,
   Alert as MuiAlert,
-  Chip
+  Chip,
+  Menu,
+  Stack
 } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
 import UploadIcon from '@mui/icons-material/Upload';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import InfoIcon from '@mui/icons-material/Info';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
-import { getDocumentIndexLogs, deleteDocumentIndexLog, uploadDocument } from '../../services/api';
+import {
+  getDocumentIndexLogs,
+  deleteDocumentIndexLog,
+  uploadDocument,
+  recertifyDocument,
+  reindexDocument,
+  quarantineDocument,
+} from '../../services/api';
 import FilterPanel from './FilterPanel';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -67,12 +76,44 @@ function FilterLabel({ label, tooltip }) {
   );
 }
 
-const Row = ({ row, onDelete }) => {
+const getFreshnessInfo = (row) => {
+  if (row.certification_expiry) {
+    const expiry = new Date(row.certification_expiry).getTime();
+    if (!Number.isNaN(expiry)) {
+      const now = Date.now();
+      if (expiry < now) {
+        return { label: 'Expired', color: 'error' };
+      }
+      if (expiry - now <= 7 * 24 * 60 * 60 * 1000) {
+        return { label: 'Expiring soon', color: 'warning' };
+      }
+      return { label: 'Fresh', color: 'success' };
+    }
+  }
+  if (row.last_validated) {
+    return { label: `Verified ${row.last_validated}`, color: 'success' };
+  }
+  return { label: 'Fresh', color: 'default' };
+};
+
+const getStatusColor = (status) => {
+  const norm = String(status || '').toUpperCase();
+  if (norm === 'INDEXED' || norm === 'COMPLETED') return 'success';
+  if (norm === 'QUARANTINED' || norm === 'FAILED') return 'error';
+  if (norm === 'PENDING' || norm === 'IN_PROGRESS') return 'warning';
+  return 'default';
+};
+
+const Row = ({ row, onDelete, onRecertify, onReindex, onQuarantine }) => {
   const [open, setOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState(null);
+  const freshness = getFreshnessInfo(row);
+
+  const handleCloseMenu = () => setMenuAnchor(null);
 
   return (
     <>
-      <TableRow hover>
+      <TableRow hover sx={{ height: 56 }}>
         <TableCell padding="checkbox">
           <IconButton size="small" onClick={() => setOpen(!open)}>
             {open ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
@@ -80,39 +121,94 @@ const Row = ({ row, onDelete }) => {
         </TableCell>
         <TableCell>
           <Tooltip title={`${row.source_type}: ${row.source}`} placement="top">
-            <Typography
-              sx={{
-                maxWidth: '400px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                display: 'block'
-              }}
-            >
-              {row.source}
-            </Typography>
+            <Box>
+              <Typography
+                variant="body2"
+                sx={{
+                  maxWidth: '340px',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  fontWeight: 500,
+                }}
+              >
+                {row.source}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {row.source_type}
+              </Typography>
+            </Box>
           </Tooltip>
         </TableCell>
-        <TableCell>{row.source_type}</TableCell>
         <TableCell>
-          <Chip 
-            label={row.status} 
-            color={row.status === 'completed' ? 'success' : 'warning'}
+          <Typography variant="body2" color={row.owner ? 'text.primary' : 'text.secondary'}>
+            {row.owner || 'Unassigned'}
+          </Typography>
+        </TableCell>
+        <TableCell>
+          <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
+            <Chip size="small" variant="outlined" label={`Tier ${row.tier ?? 3}`} />
+            <Chip size="small" variant="outlined" label={row.sensitivity || 'internal'} />
+          </Stack>
+        </TableCell>
+        <TableCell>
+          <Chip size="small" variant="outlined" color={freshness.color} label={freshness.label} />
+        </TableCell>
+        <TableCell>
+          <Chip
+            label={row.status}
+            color={getStatusColor(row.status)}
+            variant="outlined"
             size="small"
           />
         </TableCell>
-        <TableCell>{row.created_at}</TableCell>
-        <TableCell>{row.created_by}</TableCell>
-        <TableCell>{row.modified_at}</TableCell>
-        <TableCell>{row.modified_by}</TableCell>
         <TableCell align="right">
-          <IconButton onClick={() => onDelete(row.id)}>
-            <DeleteIcon />
+          <IconButton
+            size="small"
+            aria-label="Document actions"
+            onClick={(e) => setMenuAnchor(e.currentTarget)}
+          >
+            <MoreVertIcon fontSize="small" />
           </IconButton>
+          <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={handleCloseMenu}>
+            <MenuItem
+              onClick={() => {
+                handleCloseMenu();
+                onRecertify?.(row.id);
+              }}
+            >
+              Re-certify
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                handleCloseMenu();
+                onReindex?.(row.id);
+              }}
+            >
+              Re-index
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                handleCloseMenu();
+                onQuarantine?.(row.id);
+              }}
+            >
+              Quarantine
+            </MenuItem>
+            <MenuItem
+              sx={{ color: 'error.main' }}
+              onClick={() => {
+                handleCloseMenu();
+                onDelete(row.id);
+              }}
+            >
+              Delete
+            </MenuItem>
+          </Menu>
         </TableCell>
       </TableRow>
       <TableRow>
-        <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={9}>
+        <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={7}>
           <Collapse in={open} timeout="auto" unmountOnExit>
             <Box sx={{ margin: 1 }}>
               <Typography variant="subtitle2" gutterBottom>
@@ -482,6 +578,16 @@ function DocumentIndexPanel({ user }) {
     }
   };
 
+  const handleGovernanceAction = async (actionFn, successMsg) => {
+    try {
+      await actionFn();
+      setToast({ open: true, message: successMsg, severity: 'success' });
+      loadDocuments();
+    } catch (err) {
+      setToast({ open: true, message: err.message || 'Governance action failed', severity: 'error' });
+    }
+  };
+
   return (
     <Box sx={{ position: 'relative' }}>
       <Backdrop
@@ -596,38 +702,52 @@ function DocumentIndexPanel({ user }) {
         </Alert>
       )}
 
-      <Paper sx={{ width: '100%', overflow: 'hidden' }}>
-        <TableContainer>
+      <Paper variant="outlined" sx={{ width: '100%', overflow: 'hidden', borderColor: 'divider' }}>
+        <TableContainer sx={{ overflowX: 'auto' }}>
           <Table>
             <TableHead>
               <TableRow>
                 <TableCell padding="checkbox" />
-                <TableCell>Source</TableCell>
-                <TableCell>Type</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Created At</TableCell>
-                <TableCell>Created By</TableCell>
-                <TableCell>Modified At</TableCell>
-                <TableCell>Modified By</TableCell>
-                <TableCell>Actions</TableCell>
+                <TableCell>Document</TableCell>
+                <TableCell>Owner</TableCell>
+                <TableCell>Tier &amp; Sensitivity</TableCell>
+                <TableCell>Freshness</TableCell>
+                <TableCell>Index Status</TableCell>
+                <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center">
+                  <TableCell colSpan={7} align="center">
                     Loading...
                   </TableCell>
                 </TableRow>
               ) : documents.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center">
+                  <TableCell colSpan={7} align="center">
                     No documents found
                   </TableCell>
                 </TableRow>
               ) : (
                 documents.map((row) => (
-                  <Row key={row.id} row={row} onDelete={handleDeleteClick} />
+                  <Row
+                    key={row.id}
+                    row={row}
+                    onDelete={handleDeleteClick}
+                    onRecertify={(id) =>
+                      handleGovernanceAction(() => recertifyDocument(id), 'Document re-certified')
+                    }
+                    onReindex={(id) =>
+                      handleGovernanceAction(() => reindexDocument(id), 'Document queued for re-indexing')
+                    }
+                    onQuarantine={(id) =>
+                      handleGovernanceAction(
+                        () => quarantineDocument(id, 'Quarantined by operator'),
+                        'Document quarantined'
+                      )
+                    }
+                  />
                 ))
               )}
             </TableBody>

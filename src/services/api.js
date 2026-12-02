@@ -412,6 +412,30 @@ export const deleteDocumentIndexLog = async (logId) => {
   return { success: true };
 };
 
+export const recertifyDocument = async (id, payload = {}) => {
+  const user = getCurrentUser();
+  const response = await docLogApi.post(`/api/documents/${id}/recertify`, payload, {
+    headers: { 'X-User-Id': user.id }
+  });
+  return response.data;
+};
+
+export const reindexDocument = async (id) => {
+  const user = getCurrentUser();
+  const response = await docLogApi.post(`/api/documents/${id}/reindex`, {}, {
+    headers: { 'X-User-Id': user.id }
+  });
+  return response.data;
+};
+
+export const quarantineDocument = async (id, reason = '') => {
+  const user = getCurrentUser();
+  const response = await docLogApi.post(`/api/documents/${id}/quarantine`, { reason }, {
+    headers: { 'X-User-Id': user.id }
+  });
+  return response.data;
+};
+
 export const updateMessageLike = async (sessionId, messageId, liked) => {
   try {
     const user = getCurrentUser();
