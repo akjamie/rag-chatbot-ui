@@ -15,7 +15,6 @@ import StreamErrorCard from './StreamErrorCard';
 import ExecutionTracePanel from './ExecutionTracePanel';
 import { getInitialDebugMode, subscribeDebugMode } from '../utils/debugMode';
 import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
 const typingAnimation = keyframes`
@@ -60,6 +59,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       abortControllerRef.current = null;
       setIsLoading(false);
       setStreamStatus('');
+      setStreamStage('');
     }
   };
   const [toast, setToast] = useState({
@@ -244,6 +244,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               response: null,
               httpStatus: null,
               error: false,
+              errorStage: null,
+              trace_steps: [],
               request_id: tempRequestId
             }
             : msg
@@ -259,6 +261,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       }
     }
 
+    setStreamStatus('');
+    setStreamStage('');
     setIsLoading(true);
     const controller = new AbortController();
     if (abortControllerRef?.current) {
@@ -274,6 +278,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
       let streamedAnswer = '';
       let streamError = null;
+      let streamErrorStage = '';
+      let currentStage = '';
       let sessionInitialized = Boolean(currentSession?.session_id);
 
       const ensureNewSession = (sessionId) => {
@@ -292,6 +298,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           onStatus: (statusEvt) => {
             setStreamStatus(statusEvt?.label || statusEvt?.step || '');
             if (statusEvt?.step) {
+              currentStage = statusEvt.step;
               setStreamStage(statusEvt.step);
             }
           },
@@ -349,6 +356,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           },
           onError: (errEvt) => {
             streamError = errEvt?.error_message || 'Streaming error occurred.';
+            streamErrorStage = errEvt?.stage || errEvt?.step || '';
           },
         },
         controller.signal,
@@ -394,12 +402,15 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             response: errorMessage,
             httpStatus: httpStatus,
             error: true,
+            errorStage: streamErrorStage || currentStage || null,
             suggested_questions: [],
             citations: []
           }
           : msg
       ));
     } finally {
+      setStreamStatus('');
+      setStreamStage('');
       setIsLoading(false);
     }
   };
@@ -537,7 +548,21 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 onRetry={() => handleSend(message.user_input, message.request_id)}
               />
             ) : (
-              <Box sx={{ lineHeight: 1.65 }}>
+              <Box
+                sx={{
+                  lineHeight: 1.65,
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  overflowWrap: 'anywhere',
+                  wordBreak: 'break-word',
+                  '& pre': {
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    overflowX: 'auto',
+                    maxWidth: '100%',
+                  },
+                }}
+              >
                 <ExecutionPathPill
                   traceSummary={message.trace_summary || message.metadata?.trace_summary}
                   confidence={message.confidence ?? message.metadata?.confidence}
@@ -741,7 +766,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }
         }}
       >
-        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto', minWidth: 0 }}>
         {messages.map((message, index) => (
           <Box key={index}>
             {/* User Message */}
