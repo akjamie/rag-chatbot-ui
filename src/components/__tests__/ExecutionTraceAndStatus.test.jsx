@@ -4,6 +4,25 @@ import ThinkingIndicator from '../ThinkingIndicator';
 import StreamErrorCard from '../StreamErrorCard';
 import ExecutionTracePanel from '../ExecutionTracePanel';
 import { streamChatQuery } from '../../services/api';
+import { getInitialDebugMode, setStoredDebugMode } from '../../utils/debugMode';
+
+function createSseFetchMock(ssePayload) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(ssePayload));
+      controller.close();
+    },
+  });
+
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    headers: new Headers({ 'x-session-id': 's1', 'x-request-id': 'r1' }),
+    body: stream,
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
 
 describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', () => {
   beforeEach(() => {
@@ -11,10 +30,14 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     localStorage.clear();
   });
 
-  it('AC1: ThinkingIndicator strips trailing ellipses and never renders double ellipsis', () => {
-    render(<ThinkingIndicator statusLabel="Searching knowledge sources..." />);
+  it('AC1: ThinkingIndicator strips trailing ASCII and Unicode ellipses without double ellipsis', () => {
+    const { rerender } = render(<ThinkingIndicator statusLabel="Searching knowledge sources..." />);
     expect(screen.getByText('Searching knowledge sources')).toBeInTheDocument();
     expect(screen.queryByText(/\.\.\./)).not.toBeInTheDocument();
+
+    rerender(<ThinkingIndicator statusLabel="Generating answer…" />);
+    expect(screen.getByText('Generating answer')).toBeInTheDocument();
+    expect(screen.queryByText(/…/)).not.toBeInTheDocument();
   });
 
   it('AC2: StreamErrorCard renders error message and triggers onRetry', () => {
@@ -32,7 +55,7 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('AC3: streamChatQuery sends debug flag and invokes onTrace for event: trace frames', async () => {
+  it('AC3: streamChatQuery sends debug: true and invokes onTrace for event: trace frames', async () => {
     const traceFrame = {
       schema_version: 'trace.v1',
       trace_id: 't1',
@@ -50,20 +73,7 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
       `event: final\ndata: ${JSON.stringify({ data: { answer: 'ok' } })}\n\n` +
       `event: done\ndata: {}\n\n`;
 
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        controller.enqueue(encoder.encode(ssePayload));
-        controller.close();
-      },
-    });
-
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      headers: new Headers({ 'x-session-id': 's1', 'x-request-id': 'r1' }),
-      body: stream,
-    });
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = createSseFetchMock(ssePayload);
 
     const onTrace = vi.fn();
     await streamChatQuery('hello', {}, { onTrace }, undefined, { debug: true });
@@ -74,7 +84,21 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     expect(onTrace).toHaveBeenCalledWith(traceFrame);
   });
 
-  it('AC4 & AC5: ExecutionTracePanel shows LLM/tool/timings/I/O when expanded, auto-expands on error, and hides when disabled', () => {
+  it('AC5: streamChatQuery sends debug: false when debug is disabled', async () => {
+    const ssePayload =
+      `event: final\ndata: ${JSON.stringify({ data: { answer: 'ok' } })}\n\n` +
+      `event: done\ndata: {}\n\n`;
+
+    const fetchMock = createSseFetchMock(ssePayload);
+
+    await streamChatQuery('hello', {}, {}, undefined, { debug: false });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init.body)).toEqual({ user_input: 'hello', debug: false });
+  });
+
+  it('AC4 & AC5: ExecutionTracePanel hides when disabled and expands on click to show LLM/tool/timings/I/O', () => {
     const steps = [
       {
         schema_version: 'trace.v1',
@@ -114,10 +138,10 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     expect(screen.getAllByText(/document_retriever/).length).toBeGreaterThan(0);
     expect(screen.getByText(/85 ms/)).toBeInTheDocument();
     expect(screen.getByText(/DOMAIN_QUERY/)).toBeInTheDocument();
+  });
 
-    // AC4: Auto-expands on error
+  it('AC4: ExecutionTracePanel auto-expands on initial mount when any step has phase === "error"', () => {
     const errorSteps = [
-      ...steps,
       {
         schema_version: 'trace.v1',
         trace_id: 't1',
@@ -130,7 +154,18 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
         duration_ms: 10,
       },
     ];
-    rerender(<ExecutionTracePanel traceSteps={errorSteps} debugMode={true} />);
+
+    render(<ExecutionTracePanel traceSteps={errorSteps} debugMode={true} />);
     expect(screen.getByText(/RuntimeError/)).toBeInTheDocument();
+  });
+
+  it('persists Debug Mode preference in localStorage', () => {
+    setStoredDebugMode(false);
+    expect(localStorage.getItem('rag_debug_mode')).toBe('false');
+    expect(getInitialDebugMode()).toBe(false);
+
+    setStoredDebugMode(true);
+    expect(localStorage.getItem('rag_debug_mode')).toBe('true');
+    expect(getInitialDebugMode()).toBe(true);
   });
 });

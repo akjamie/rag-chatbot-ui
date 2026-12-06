@@ -270,6 +270,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     }
     abortControllerRef.current = controller;
 
+    let streamErrorStage = '';
+    let currentStage = '';
+
     try {
       const headers = {
         'X-User-Id': user.id,
@@ -278,8 +281,6 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
       let streamedAnswer = '';
       let streamError = null;
-      let streamErrorStage = '';
-      let currentStage = '';
       let sessionInitialized = Boolean(currentSession?.session_id);
 
       const ensureNewSession = (sessionId) => {

@@ -12,7 +12,7 @@ const pulse = keyframes`
 `;
 
 function ThinkingIndicator({ statusLabel }) {
-  const cleanLabel = (statusLabel || 'AI is thinking').replace(/\.+$/, '').trim() || 'AI is thinking';
+  const cleanLabel = (statusLabel || 'AI is thinking').replace(/[.…]+$/, '').trim() || 'AI is thinking';
 
   return (
     <Box
