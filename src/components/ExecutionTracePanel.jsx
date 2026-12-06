@@ -44,6 +44,9 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
       data-testid="execution-trace-panel"
       sx={{
         mb: 1.5,
+        width: '100%',
+        minWidth: 0,
+        maxWidth: '100%',
         borderRadius: '12px',
         border: '1px solid',
         borderColor: (theme) =>
@@ -229,6 +232,8 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
                               theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : '#F1F5F9',
                             fontFamily: MONO_FONT,
                             fontSize: '0.72rem',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
                             overflowX: 'auto',
                             maxWidth: '100%',
                           }}
@@ -253,6 +258,8 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
                               theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : '#F1F5F9',
                             fontFamily: MONO_FONT,
                             fontSize: '0.72rem',
+                            whiteSpace: 'pre-wrap',
+                            wordBreak: 'break-word',
                             overflowX: 'auto',
                             maxWidth: '100%',
                           }}

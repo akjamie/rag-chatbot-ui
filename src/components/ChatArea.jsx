@@ -494,7 +494,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           display: 'flex',
           alignItems: 'flex-start',
           gap: 2,
-          maxWidth: '80%'
+          width: '100%',
+          maxWidth: { xs: '100%', sm: '85%' },
+          minWidth: 0
         }}>
           <Avatar
             sx={{
@@ -512,6 +514,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             elevation={0}
             sx={{
               p: 2,
+              flex: 1,
+              minWidth: 0,
+              maxWidth: '100%',
               bgcolor: isError
                 ? theme => theme.palette.mode === 'dark'
                   ? 'rgba(255, 0, 0, 0.1)'
