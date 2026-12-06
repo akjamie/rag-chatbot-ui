@@ -14,13 +14,27 @@ import { useTheme } from '../contexts/ThemeContext';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import SettingsIcon from '@mui/icons-material/Settings';
+import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
+import { Chip } from '@mui/material';
 import UserAvatar from './UserAvatar';
+import { getInitialDebugMode, setStoredDebugMode, subscribeDebugMode } from '../utils/debugMode';
 
 function TopBar({ user }) {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useTheme();
   const [anchorEl, setAnchorEl] = useState(null);
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
+  const [debugMode, setDebugMode] = useState(getInitialDebugMode);
+
+  useEffect(() => {
+    return subscribeDebugMode(setDebugMode);
+  }, []);
+
+  const handleToggleDebugMode = () => {
+    const next = !debugMode;
+    setDebugMode(next);
+    setStoredDebugMode(next);
+  };
 
   useEffect(() => {
     setCurrentPath(window.location.pathname);
@@ -73,6 +87,22 @@ function TopBar({ user }) {
         </Typography>
         
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Tooltip title={debugMode ? 'Debug Trace Mode: ON' : 'Debug Trace Mode: OFF'}>
+            <Chip
+              size="small"
+              icon={<BugReportOutlinedIcon fontSize="small" />}
+              label={debugMode ? 'Debug' : 'Standard'}
+              color={debugMode ? 'primary' : 'default'}
+              variant={debugMode ? 'filled' : 'outlined'}
+              onClick={handleToggleDebugMode}
+              data-testid="debug-mode-toggle"
+              sx={{
+                fontWeight: 500,
+                cursor: 'pointer',
+                borderRadius: '8px',
+              }}
+            />
+          </Tooltip>
           <Tooltip title={`Switch to ${isDarkMode ? 'Light' : 'Dark'} Mode`}>
             <IconButton 
               onClick={toggleTheme}

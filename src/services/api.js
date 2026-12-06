@@ -257,7 +257,8 @@ export const streamChatQuery = async (
   userInput,
   headers = {},
   callbacks = {},
-  signal = undefined
+  signal = undefined,
+  options = {}
 ) => {
   const token = localStorage.getItem('token');
   const user = getCurrentUser();
@@ -273,11 +274,16 @@ export const streamChatQuery = async (
     reqHeaders['X-User-Id'] = user.id;
   }
 
+  const bodyPayload = { user_input: userInput };
+  if (options?.debug !== undefined) {
+    bodyPayload.debug = Boolean(options.debug);
+  }
+
   const baseUrl = (CHAT_API_HOST || '').replace(/\/$/, '');
   const response = await fetch(`${baseUrl}/chat/stream`, {
     method: 'POST',
     headers: reqHeaders,
-    body: JSON.stringify({ user_input: userInput }),
+    body: JSON.stringify(bodyPayload),
     signal,
   });
 
@@ -334,6 +340,8 @@ export const streamChatQuery = async (
     }
     if (eventName === 'status') {
       callbacks.onStatus?.(parsed);
+    } else if (eventName === 'trace') {
+      callbacks.onTrace?.(parsed);
     } else if (eventName === 'citations') {
       callbacks.onCitations?.(parsed?.citations || []);
     } else if (eventName === 'token') {

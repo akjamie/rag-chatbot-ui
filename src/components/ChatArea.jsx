@@ -10,8 +10,11 @@ import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
 import ExecutionPathPill from './ExecutionPathPill';
 import EvidenceDrawer from './EvidenceDrawer';
+import ThinkingIndicator from './ThinkingIndicator';
+import StreamErrorCard from './StreamErrorCard';
+import ExecutionTracePanel from './ExecutionTracePanel';
+import { getInitialDebugMode, subscribeDebugMode } from '../utils/debugMode';
 import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 
 const typingAnimation = keyframes`
@@ -39,7 +42,13 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const [currentSession, setCurrentSession] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [streamStatus, setStreamStatus] = useState('');
+  const [streamStage, setStreamStage] = useState('');
+  const [debugMode, setDebugMode] = useState(getInitialDebugMode);
   const [activeCitation, setActiveCitation] = useState(null);
+
+  useEffect(() => {
+    return subscribeDebugMode(setDebugMode);
+  }, []);
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
@@ -50,6 +59,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       abortControllerRef.current = null;
       setIsLoading(false);
       setStreamStatus('');
+      setStreamStage('');
     }
   };
   const [toast, setToast] = useState({
@@ -234,6 +244,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               response: null,
               httpStatus: null,
               error: false,
+              errorStage: null,
+              trace_steps: [],
               request_id: tempRequestId
             }
             : msg
@@ -249,12 +261,17 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       }
     }
 
+    setStreamStatus('');
+    setStreamStage('');
     setIsLoading(true);
     const controller = new AbortController();
     if (abortControllerRef?.current) {
       abortControllerRef.current.abort();
     }
     abortControllerRef.current = controller;
+
+    let streamErrorStage = '';
+    let currentStage = '';
 
     try {
       const headers = {
@@ -281,6 +298,18 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         {
           onStatus: (statusEvt) => {
             setStreamStatus(statusEvt?.label || statusEvt?.step || '');
+            if (statusEvt?.step) {
+              currentStage = statusEvt.step;
+              setStreamStage(statusEvt.step);
+            }
+          },
+          onTrace: (traceEvt) => {
+            if (!traceEvt || typeof traceEvt !== 'object') return;
+            setMessages(prev => prev.map(msg =>
+              msg.request_id === tempRequestId
+                ? { ...msg, trace_steps: [...(msg.trace_steps || []), traceEvt] }
+                : msg
+            ));
           },
           onCitations: (citations) => {
             setMessages(prev => prev.map(msg =>
@@ -328,9 +357,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           },
           onError: (errEvt) => {
             streamError = errEvt?.error_message || 'Streaming error occurred.';
+            streamErrorStage = errEvt?.stage || errEvt?.step || '';
           },
         },
-        controller.signal
+        controller.signal,
+        { debug: debugMode }
       );
 
       if (streamError) {
@@ -372,12 +403,15 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             response: errorMessage,
             httpStatus: httpStatus,
             error: true,
+            errorStage: streamErrorStage || currentStage || null,
             suggested_questions: [],
             citations: []
           }
           : msg
       ));
     } finally {
+      setStreamStatus('');
+      setStreamStage('');
       setIsLoading(false);
     }
   };
@@ -472,7 +506,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           display: 'flex',
           alignItems: 'flex-start',
           gap: 2,
-          maxWidth: '80%'
+          width: '100%',
+          maxWidth: { xs: '100%', sm: '85%' },
+          minWidth: 0
         }}>
           <Avatar
             sx={{
@@ -490,6 +526,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             elevation={0}
             sx={{
               p: 2,
+              flex: 1,
+              minWidth: 0,
+              maxWidth: '100%',
               bgcolor: isError
                 ? theme => theme.palette.mode === 'dark'
                   ? 'rgba(255, 0, 0, 0.1)'
@@ -500,41 +539,31 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               borderRadius: 2
             }}
           >
+            {debugMode && message.trace_steps?.length > 0 && (
+              <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} />
+            )}
             {isError ? (
-              <Box>
-                <Box sx={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 1
-                }}>
-                  <Typography
-                    variant="body1"
-                    color="error.main"
-                    sx={{ flex: 1, paddingTop: 0 }}
-                  >
-                    {message.response}
-                  </Typography>
-                  <Button
-                    size="small"
-                    variant="text"
-                    onClick={() => handleSend(message.user_input, message.request_id)}
-                    startIcon={<RefreshIcon fontSize="small" />}
-                    sx={{
-                      color: 'error.main',
-                      minWidth: 'auto',
-                      p: 0.5,
-                      '&:hover': {
-                        bgcolor: 'error.main',
-                        color: '#fff',
-                      }
-                    }}
-                  >
-                    Retry
-                  </Button>
-                </Box>
-              </Box>
+              <StreamErrorCard
+                message={message.response}
+                stage={message.errorStage || streamStage}
+                onRetry={() => handleSend(message.user_input, message.request_id)}
+              />
             ) : (
-              <Box sx={{ lineHeight: 1.65 }}>
+              <Box
+                sx={{
+                  lineHeight: 1.65,
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  overflowWrap: 'anywhere',
+                  wordBreak: 'break-word',
+                  '& pre': {
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    overflowX: 'auto',
+                    maxWidth: '100%',
+                  },
+                }}
+              >
                 <ExecutionPathPill
                   traceSummary={message.trace_summary || message.metadata?.trace_summary}
                   confidence={message.confidence ?? message.metadata?.confidence}
@@ -738,7 +767,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }
         }}
       >
-        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto', minWidth: 0 }}>
         {messages.map((message, index) => (
           <Box key={index}>
             {/* User Message */}
@@ -843,36 +872,19 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
             <Avatar
               sx={{
-                bgcolor: theme => theme.palette.mode === 'dark' ? '#2d2d2d' : '#f8fafc',
-                color: theme => theme.palette.mode === 'dark' ? '#fff' : '#64748b',
+                bgcolor: theme => theme.palette.mode === 'dark' ? '#1E293B' : '#EFF6FF',
+                color: theme => theme.palette.mode === 'dark' ? '#60A5FA' : '#2563EB',
                 width: 32,
                 height: 32,
+                fontSize: '0.75rem',
+                fontWeight: 600,
                 border: 1,
-                borderColor: theme => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)'
+                borderColor: theme => theme.palette.mode === 'dark' ? '#334155' : '#BFDBFE'
               }}
             >
               AI
             </Avatar>
-            <Paper
-              elevation={0}
-              sx={{
-                p: 2,
-                bgcolor: theme => theme.palette.mode === 'dark'
-                  ? 'rgba(255, 255, 255, 0.03)'
-                  : '#f8fafc',
-                borderRadius: 2,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1
-              }}
-            >
-              <Typography color="text.secondary">{streamStatus || 'AI is thinking'}</Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                <span className="typing-dot">.</span>
-                <span className="typing-dot">.</span>
-                <span className="typing-dot">.</span>
-              </Box>
-            </Paper>
+            <ThinkingIndicator statusLabel={streamStatus} />
           </Box>
         )}
 
