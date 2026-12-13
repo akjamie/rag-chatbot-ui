@@ -107,13 +107,7 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
         variant="newChat"
         startIcon={<AddIcon />}
         onClick={handleNewChat}
-        sx={{
-          m: 2,
-          bgcolor: '#ff1e1e !important',
-          '&:hover': {
-            bgcolor: '#e01919 !important'
-          }
-        }}
+        sx={{ m: 2 }}
       >
         New Chat
       </Button>
@@ -134,15 +128,19 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
               selected={currentSession?.session_id === history.session_id}
               sx={{ 
                 cursor: 'pointer',
+                borderRadius: '8px',
+                mx: 1,
+                mb: 0.5,
+                width: 'auto',
                 '&.Mui-selected': {
                   bgcolor: theme => theme.palette.mode === 'dark' 
-                    ? 'rgba(255, 255, 255, 0.08)'
-                    : 'rgba(0, 0, 0, 0.04)',
+                    ? 'rgba(59, 130, 246, 0.16)'
+                    : 'rgba(37, 99, 235, 0.08)',
                 },
                 '&:hover': {
                   bgcolor: theme => theme.palette.mode === 'dark'
-                    ? 'rgba(255, 255, 255, 0.04)'
-                    : 'rgba(0, 0, 0, 0.02)',
+                    ? 'rgba(148, 163, 184, 0.08)'
+                    : 'rgba(15, 23, 42, 0.04)',
                 },
                 position: 'relative',
                 '& .MuiIconButton-root': {

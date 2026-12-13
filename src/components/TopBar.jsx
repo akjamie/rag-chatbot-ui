@@ -82,6 +82,13 @@ function TopBar({ user }) {
               qwen3.8-flash · bge-reranker-v2-m3 · laya shadow
             </Typography>
           </Box>
+          <Chip
+            size="small"
+            label="Chat Console"
+            color="primary"
+            variant="outlined"
+            sx={{ ml: 1, display: { xs: 'none', sm: 'inline-flex' }, height: 22, fontSize: '0.72rem' }}
+          />
         </Box>
 
         <Tooltip title={debugMode ? 'Debug Trace Mode: ON' : 'Debug Trace Mode: OFF'}>

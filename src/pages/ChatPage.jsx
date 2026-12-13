@@ -54,11 +54,8 @@ function ChatPage({ user }) {
           overflow: 'hidden',
           flexShrink: 0,
           position: 'relative',
-          bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(45, 45, 45, 0.8)' : '#ffffff',
-          backdropFilter: 'blur(8px)',
-          boxShadow: theme => theme.palette.mode === 'dark' 
-            ? 'inset -1px 0 0 0 rgba(255, 255, 255, 0.1)'
-            : 'inset -1px 0 0 0 rgba(0, 0, 0, 0.1)',
+          bgcolor: 'background.paper',
+          boxShadow: 'none',
         }}
       >
         <Box sx={{ 
@@ -122,7 +119,7 @@ function ChatPage({ user }) {
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          bgcolor: theme => theme.palette.mode === 'dark' ? '#1a1a1a' : '#f8fafc',
+          bgcolor: 'background.default',
           transition: 'all 0.3s ease',
         }}
       >
