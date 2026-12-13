@@ -166,6 +166,16 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               : [];
 
             const { metadata, trace_summary, confidence, refusal } = extractTraceAndRefusal(parsed);
+            let trace_steps = Array.isArray(metadata?.trace_steps) ? metadata.trace_steps : [];
+            if (trace_steps.length === 0 && Array.isArray(metadata?.tool_outputs) && metadata.tool_outputs.length > 0) {
+              trace_steps = metadata.tool_outputs.map((t) => ({
+                node: 'retriever',
+                phase: 'end',
+                tool: t.tool || 'document_retriever',
+                input: t.input,
+                output: t.output,
+              }));
+            }
             return {
               user_input: msg.user_input,
               response: parsed.answer || msg.response,
@@ -176,6 +186,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               citations,
               metadata,
               trace_summary,
+              trace_steps,
               confidence,
               refusal,
               output_format: metadata?.output_format || 'text'
