@@ -425,9 +425,9 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
         </Box>
       </Collapse>
 
-      {/* Left Slide-Out Step Detail Panel */}
+      {/* Right Slide-Out Step Detail Panel */}
       <Drawer
-        anchor="left"
+        anchor="right"
         open={drawerOpen && Boolean(activeStep)}
         onClose={() => setDrawerOpen(false)}
         PaperProps={{
