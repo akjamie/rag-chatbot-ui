@@ -135,9 +135,14 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     expect(screen.getAllByText(/gemini-4-hydrogen/).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByTestId('execution-trace-toggle'));
-    expect(screen.getAllByText(/document_retriever/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/85 ms/)).toBeInTheDocument();
+    expect(screen.getByTestId('trace-node-flow')).toBeInTheDocument();
     expect(screen.getByText(/DOMAIN_QUERY/)).toBeInTheDocument();
+
+    // Click second circle node ("小圈圈") to inspect retriever step details
+    fireEvent.click(screen.getByTestId('trace-node-circle-1'));
+    expect(screen.getAllByText(/document_retriever/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/85 ms/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('trace-step-detail')).toHaveTextContent('"count": 2');
   });
 
   it('AC4: ExecutionTracePanel auto-expands on initial mount when any step has phase === "error"', () => {
