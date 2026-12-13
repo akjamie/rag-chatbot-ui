@@ -16,61 +16,62 @@ export function ThemeProvider({ children }) {
 
   const theme = createTheme({
     typography: {
-      fontFamily: '"Inter", "Segoe UI", "Roboto", "Helvetica Neue", sans-serif',
-      h6: {
-        fontWeight: 600,
-        letterSpacing: '-0.025em'
-      },
-      body1: {
-        fontSize: '0.9375rem',
-        lineHeight: 1.6
-      },
-      body2: {
-        fontSize: '0.875rem'
-      },
-      button: {
-        textTransform: 'none',
-        fontWeight: 500
-      }
+      fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+      h6: { fontWeight: 700, letterSpacing: '-0.02em' },
+      body1: { fontSize: '0.9375rem', lineHeight: 1.65 },
+      body2: { fontSize: '0.875rem', lineHeight: 1.55 },
+      button: { textTransform: 'none', fontWeight: 600 }
     },
+    shape: { borderRadius: 10 },
     palette: {
       mode: isDarkMode ? 'dark' : 'light',
       primary: {
-        main: '#2563eb',
+        main: isDarkMode ? '#3b82f6' : '#2563eb',
         dark: '#1d4ed8',
         light: '#60a5fa'
       },
       background: {
-        default: isDarkMode ? '#1a1a1a' : '#f5f5f5',
-        paper: isDarkMode ? '#2d2d2d' : '#ffffff',
-        chat: isDarkMode ? '#242424' : '#ffffff',
+        default: isDarkMode ? '#0b1120' : '#f8fafc',
+        paper: isDarkMode ? '#111827' : '#ffffff',
+        chat: isDarkMode ? '#0f172a' : '#ffffff',
         message: {
-          user: isDarkMode ? '#2563eb' : '#2563eb',
-          ai: isDarkMode ? 'rgba(255, 255, 255, 0.05)' : '#f3f4f6'
+          user: '#2563eb',
+          ai: isDarkMode ? 'rgba(30, 41, 59, 0.7)' : '#f1f5f9'
         }
       },
+      divider: isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
       text: {
-        primary: isDarkMode ? '#f3f4f6' : '#111827',
-        secondary: isDarkMode ? '#9ca3af' : '#6b7280'
+        primary: isDarkMode ? '#f1f5f9' : '#0f172a',
+        secondary: isDarkMode ? '#94a3b8' : '#475569'
       }
     },
     components: {
+      MuiPaper: {
+        defaultProps: { elevation: 0 },
+        styleOverrides: {
+          root: {
+            backgroundImage: 'none'
+          }
+        }
+      },
       MuiButton: {
         styleOverrides: {
           root: {
             borderRadius: '8px',
-            padding: '8px 16px',
-            fontSize: '0.9375rem'
+            padding: '7px 14px',
+            fontSize: '0.875rem',
+            boxShadow: 'none',
+            '&:hover': { boxShadow: 'none' }
           }
         },
         variants: [
           {
             props: { variant: 'newChat' },
             style: {
-              backgroundColor: '#ff1e1e',
+              backgroundColor: isDarkMode ? '#2563eb' : '#0f172a',
               color: '#ffffff',
               '&:hover': {
-                backgroundColor: '#e01919'
+                backgroundColor: isDarkMode ? '#1d4ed8' : '#1e293b'
               }
             }
           }
@@ -78,25 +79,13 @@ export function ThemeProvider({ children }) {
       },
       MuiCssBaseline: {
         styleOverrides: {
-          '@font-face': {
-            fontFamily: 'Inter',
-            fontDisplay: 'swap'
-          },
           body: {
             scrollbarWidth: 'thin',
-            '&::-webkit-scrollbar': {
-              width: '6px',
-              height: '6px',
-            },
-            '&::-webkit-scrollbar-track': {
-              background: 'transparent'
-            },
+            '&::-webkit-scrollbar': { width: '6px', height: '6px' },
+            '&::-webkit-scrollbar-track': { background: 'transparent' },
             '&::-webkit-scrollbar-thumb': {
-              background: isDarkMode ? '#4b5563' : '#cbd5e1',
-              borderRadius: '3px',
-            },
-            '&::-webkit-scrollbar-thumb:hover': {
-              background: isDarkMode ? '#6b7280' : '#94a3b8',
+              background: isDarkMode ? '#334155' : '#cbd5e1',
+              borderRadius: '3px'
             }
           }
         }
@@ -104,8 +93,10 @@ export function ThemeProvider({ children }) {
     }
   });
 
+  const toggleTheme = () => setIsDarkMode((prev) => !prev);
+
   return (
-    <ThemeContext.Provider value={{ isDarkMode, toggleTheme: () => setIsDarkMode(!isDarkMode) }}>
+    <ThemeContext.Provider value={{ isDarkMode, toggleTheme }}>
       <MuiThemeProvider theme={theme}>
         <CssBaseline />
         {children}
@@ -120,4 +111,4 @@ export const useTheme = () => {
     throw new Error('useTheme must be used within a ThemeProvider');
   }
   return context;
-}; 
+};

@@ -31,6 +31,11 @@ function ChatPage({ user }) {
     setCurrentSession(null);
   };
 
+  const handleSessionCreated = (sessionId) => {
+    setCurrentSession(sessionId);
+    loadChatHistories();
+  };
+
   return (
     <Box sx={{ 
       height: 'calc(100vh - 64px)', 
@@ -124,7 +129,7 @@ function ChatPage({ user }) {
         <ChatArea 
           selectedChat={selectedChat}
           user={user}
-          onNewSession={setCurrentSession}
+          onNewSession={handleSessionCreated}
         />
       </Box>
     </Box>

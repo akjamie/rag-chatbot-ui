@@ -1,6 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import ChatPage from './pages/ChatPage';
-import ManagementPage from './pages/ManagementPage';
 import LoginPage from './pages/LoginPage';
 import TopBar from './components/TopBar';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -23,7 +22,6 @@ function App() {
     return null;
   }
 
-  // If no user, show login page
   if (!user) {
     return (
       <ThemeProvider>
@@ -40,12 +38,11 @@ function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', bgcolor: 'background.default' }}>
           <TopBar user={user} />
           <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
             <Routes>
               <Route path="/" element={<ChatPage user={user} />} />
-              <Route path="/management" element={<ManagementPage user={user} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Box>
@@ -55,4 +52,4 @@ function App() {
   );
 }
 
-export default App; 
+export default App;
