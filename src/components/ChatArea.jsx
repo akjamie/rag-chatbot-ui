@@ -16,6 +16,7 @@ import ExecutionTracePanel from './ExecutionTracePanel';
 import { getInitialDebugMode, subscribeDebugMode } from '../utils/debugMode';
 import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
+import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 
 const typingAnimation = keyframes`
   0% { opacity: .2; }
@@ -501,42 +502,47 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     console.log('Message status:', { isError, httpStatus: message.httpStatus });
 
     return (
-      <Box sx={{ display: 'flex', mb: 2 }}>
+      <Box sx={{ display: 'flex', mb: 2.5 }}>
         <Box sx={{
           display: 'flex',
           alignItems: 'flex-start',
-          gap: 2,
+          gap: 1.5,
           width: '100%',
-          maxWidth: { xs: '100%', sm: '85%' },
           minWidth: 0
         }}>
           <Avatar
             sx={{
-              bgcolor: isError ? 'error.main' : theme => theme.palette.mode === 'dark' ? '#2d2d2d' : '#f8fafc',
-              color: isError ? '#fff' : theme => theme.palette.mode === 'dark' ? '#fff' : '#64748b',
+              bgcolor: isError
+                ? 'error.main'
+                : theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : '#EFF6FF',
+              color: isError
+                ? '#fff'
+                : 'primary.main',
               width: 32,
               height: 32,
-              border: 1,
-              borderColor: isError ? 'error.main' : theme => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)'
+              border: '1px solid',
+              borderColor: isError ? 'error.main' : 'divider',
+              flexShrink: 0,
+              mt: 0.25
             }}
           >
-            {isError ? '!' : 'AI'}
+            {isError ? '!' : <AutoAwesomeOutlinedIcon sx={{ fontSize: 17 }} />}
           </Avatar>
           <Paper
             elevation={0}
             sx={{
-              p: 2,
+              p: 2.25,
               flex: 1,
               minWidth: 0,
               maxWidth: '100%',
               bgcolor: isError
                 ? theme => theme.palette.mode === 'dark'
-                  ? 'rgba(255, 0, 0, 0.1)'
-                  : 'rgba(255, 0, 0, 0.05)'
-                : theme => theme.palette.mode === 'dark'
-                  ? 'rgba(255, 255, 255, 0.03)'
-                  : '#f8fafc',
-              borderRadius: 2
+                  ? 'rgba(239, 68, 68, 0.08)'
+                  : 'rgba(239, 68, 68, 0.04)'
+                : 'background.paper',
+              border: '1px solid',
+              borderColor: isError ? 'error.light' : 'divider',
+              borderRadius: '16px'
             }}
           >
             {debugMode && message.trace_steps?.length > 0 && (
@@ -767,53 +773,130 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           }
         }}
       >
-        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto', minWidth: 0 }}>
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto', minWidth: 0, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+        {messages.length === 0 && !isLoading && (
+          <Box
+            sx={{
+              my: 'auto',
+              py: 6,
+              px: 2,
+              textAlign: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+            }}
+          >
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: '14px',
+                bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : '#EFF6FF',
+                color: 'primary.main',
+                display: 'grid',
+                placeItems: 'center',
+                mb: 2,
+                border: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <AutoAwesomeOutlinedIcon sx={{ fontSize: 24 }} />
+            </Box>
+            <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mb: 1 }}>
+              Ask your Knowledge Base
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 480, mb: 3.5 }}>
+              Grounded answers powered by BAAI/bge-m3 retrieval, cross-encoder reranking, and verifiable citations.
+            </Typography>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+                gap: 1.5,
+                width: '100%',
+                maxWidth: 720,
+              }}
+            >
+              {[
+                'Which reranker model and Qdrant collection does Acme Inference use?',
+                'What documents are currently indexed in the knowledge base?',
+                'Explain how RAG retrieval and reranking improve answer quality'
+              ].map((starter) => (
+                <Paper
+                  key={starter}
+                  component="button"
+                  type="button"
+                  onClick={() => handleSuggestedQuestion(starter)}
+                  elevation={0}
+                  sx={{
+                    p: 1.75,
+                    textAlign: 'left',
+                    borderRadius: '12px',
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'background.paper',
+                    cursor: 'pointer',
+                    transition: 'all 150ms ease',
+                    '&:hover': {
+                      borderColor: 'primary.main',
+                      transform: 'translateY(-1px)',
+                    },
+                  }}
+                >
+                  <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', lineHeight: 1.45 }}>
+                    {starter}
+                  </Typography>
+                </Paper>
+              ))}
+            </Box>
+          </Box>
+        )}
+
         {messages.map((message, index) => (
           <Box key={index}>
             {/* User Message */}
             <Box
               sx={{
                 display: 'flex',
-                justifyContent: 'flex-start',
+                justifyContent: 'flex-end',
                 mb: 2,
-                ml: '40px'  // Add left margin to align with AI response
               }}
             >
               <Box sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: 2,
-                maxWidth: '80%'
+                gap: 1.25,
+                maxWidth: { xs: '90%', sm: '75%' }
               }}>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    px: 2.25,
+                    py: 1.35,
+                    bgcolor: theme => theme.palette.mode === 'dark'
+                      ? 'rgba(37, 99, 235, 0.22)'
+                      : '#EFF6FF',
+                    border: '1px solid',
+                    borderColor: theme => theme.palette.mode === 'dark'
+                      ? 'rgba(59, 130, 246, 0.32)'
+                      : '#DBEAFE',
+                    color: 'text.primary',
+                    borderRadius: '18px 18px 4px 18px'
+                  }}
+                >
+                  <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                    {message.user_input}
+                  </Typography>
+                </Paper>
                 <UserAvatar
                   name={user?.name || 'User'}
                   sx={{
                     width: 32,
                     height: 32,
-                    marginLeft: '-40px'  // Pull avatar back to maintain alignment
+                    flexShrink: 0,
+                    mt: 0.25
                   }}
                 />
-                <Paper
-                  elevation={0}
-                  sx={{
-                    p: 2,
-                    bgcolor: theme => theme.palette.mode === 'dark'
-                      ? 'rgba(37, 99, 235, 0.1)'
-                      : 'rgba(37, 99, 235, 0.05)',
-                    color: 'text.primary',
-                    borderRadius: 2
-                  }}
-                >
-                  <Typography
-                    variant="body1"
-                    sx={{
-                      px: 1,  // Add horizontal padding
-                      pl: 0
-                    }}
-                  >
-                    {message.user_input}
-                  </Typography>
-                </Paper>
               </Box>
             </Box>
 
@@ -826,9 +909,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 display: 'flex',
                 gap: 1,
                 flexWrap: 'wrap',
-                ml: 7,
-                mb: 2,
-                maxWidth: '80%'
+                ml: '44px',
+                mb: 2.5,
               }}>
                 {message.suggested_questions.slice(0, 3).map((question, idx) => (
                   <Button
@@ -902,86 +984,97 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         component="form"
         onSubmit={handleSubmit}
         sx={{
-          p: 2,
-          borderTop: 1,
-          borderColor: 'divider',
-          bgcolor: 'background.paper'
+          px: { xs: 2, md: 3 },
+          pb: 2,
+          pt: 1,
+          bgcolor: 'transparent'
         }}
       >
-        <TextField
-          fullWidth
-          multiline
-          maxRows={4}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
-          variant="outlined"
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              borderRadius: '16px',
-              bgcolor: theme => theme.palette.mode === 'dark' ? 'background.paper' : '#ffffff',
-              '& fieldset': {
-                borderColor: theme => theme.palette.mode === 'dark'
-                  ? 'rgba(255, 255, 255, 0.12)'
-                  : 'rgba(0, 0, 0, 0.12)',
+        <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
+          <TextField
+            fullWidth
+            multiline
+            maxRows={4}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type your message here... (Ask anything about your knowledge base)"
+            variant="outlined"
+            sx={{
+              '& .MuiOutlinedInput-root': {
+                borderRadius: '16px',
+                bgcolor: 'background.paper',
+                boxShadow: theme => theme.palette.mode === 'dark'
+                  ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+                  : '0 4px 20px rgba(15, 23, 42, 0.06)',
+                '& fieldset': {
+                  borderColor: 'divider',
+                },
+                '&:hover fieldset': {
+                  borderColor: 'primary.main'
+                },
+                '&.Mui-focused fieldset': {
+                  borderColor: 'primary.main',
+                  borderWidth: '1.5px'
+                }
               },
-              '&:hover fieldset': {
-                borderColor: 'primary.main'
-              },
-              '&.Mui-focused fieldset': {
-                borderColor: 'primary.main'
+              '& .MuiInputBase-input': {
+                px: 2,
+                py: 1.5
               }
-            },
-            '& .MuiInputBase-input': {
-              px: 2,
-              py: 1.5
-            }
-          }}
-          InputProps={{
-            endAdornment: (
-              <Box sx={{ display: 'flex', gap: 1, mr: 1, alignItems: 'center' }}>
-                {isLoading ? (
-                  <IconButton
-                    type="button"
-                    aria-label="Stop generating"
-                    onClick={handleStopStreaming}
-                    sx={{
-                      bgcolor: 'action.hover',
-                      color: 'text.primary',
-                      '&:hover': { bgcolor: 'action.selected' }
-                    }}
-                  >
-                    <StopCircleOutlinedIcon />
-                  </IconButton>
-                ) : (
-                  <IconButton
-                    type="submit"
-                    aria-label="Send message"
-                    disabled={!input.trim() || isLoading}
-                    sx={{
-                      bgcolor: 'primary.main',
-                      color: '#ffffff',
-                      '&:hover': {
-                        bgcolor: 'primary.dark'
-                      },
-                      '&.Mui-disabled': {
-                        bgcolor: theme => theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.12)'
-                          : 'rgba(0, 0, 0, 0.12)',
-                        color: theme => theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.3)'
-                          : 'rgba(0, 0, 0, 0.3)'
-                      }
-                    }}
-                  >
-                    <SendIcon />
-                  </IconButton>
-                )}
-              </Box>
-            )
-          }}
-        />
+            }}
+            InputProps={{
+              endAdornment: (
+                <Box sx={{ display: 'flex', gap: 1, mr: 0.5, alignItems: 'center' }}>
+                  {isLoading ? (
+                    <IconButton
+                      type="button"
+                      aria-label="Stop generating"
+                      onClick={handleStopStreaming}
+                      sx={{
+                        bgcolor: 'action.hover',
+                        color: 'text.primary',
+                        '&:hover': { bgcolor: 'action.selected' }
+                      }}
+                    >
+                      <StopCircleOutlinedIcon />
+                    </IconButton>
+                  ) : (
+                    <IconButton
+                      type="submit"
+                      aria-label="Send message"
+                      disabled={!input.trim() || isLoading}
+                      sx={{
+                        bgcolor: 'primary.main',
+                        color: '#ffffff',
+                        '&:hover': {
+                          bgcolor: 'primary.dark'
+                        },
+                        '&.Mui-disabled': {
+                          bgcolor: theme => theme.palette.mode === 'dark'
+                            ? 'rgba(255, 255, 255, 0.12)'
+                            : 'rgba(15, 23, 42, 0.08)',
+                          color: theme => theme.palette.mode === 'dark'
+                            ? 'rgba(255, 255, 255, 0.3)'
+                            : 'rgba(15, 23, 42, 0.3)'
+                        }
+                      }}
+                    >
+                      <SendIcon fontSize="small" />
+                    </IconButton>
+                  )}
+                </Box>
+              )
+            }}
+          />
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontSize: '0.7rem' }}
+          >
+            Enter to send · Shift+Enter for new line
+          </Typography>
+        </Box>
       </Box>
 
       <Snackbar
