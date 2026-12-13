@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Box, Chip, Collapse, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, Collapse, Drawer, IconButton, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import CloseIcon from '@mui/icons-material/Close';
 import TerminalIcon from '@mui/icons-material/Terminal';
 import AltRouteIcon from '@mui/icons-material/AltRoute';
 import ManageSearchIcon from '@mui/icons-material/ManageSearch';
@@ -8,6 +9,7 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import RadioButtonCheckedIcon from '@mui/icons-material/RadioButtonChecked';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 
 const MONO_FONT = 'JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -21,13 +23,26 @@ function formatPayload(value) {
   }
 }
 
+function getStepSummary(step) {
+  const out = step?.output;
+  if (!out || typeof out !== 'object') return '';
+  if (out.error_type) return `${out.error_type}${out.error_message ? `: ${out.error_message}` : ''}`;
+  if (out.route) return String(out.route);
+  if (out.result) return String(out.result);
+  if (typeof out.count === 'number') return `${out.count} docs`;
+  if (Array.isArray(out.citations) && out.citations.length > 0) {
+    return `${out.citations.length} citation${out.citations.length === 1 ? '' : 's'}`;
+  }
+  return '';
+}
+
 function getNodeVisual(step) {
   const isError = step?.phase === 'error' || step?.node === 'error';
   if (isError) {
     return {
       color: '#ef4444',
       bg: 'rgba(239, 68, 68, 0.14)',
-      ring: 'rgba(239, 68, 68, 0.35)',
+      ring: 'rgba(239, 68, 68, 0.32)',
       Icon: ErrorOutlineIcon,
       label: step?.node || 'error',
     };
@@ -37,7 +52,7 @@ function getNodeVisual(step) {
     return {
       color: '#3b82f6',
       bg: 'rgba(59, 130, 246, 0.14)',
-      ring: 'rgba(59, 130, 246, 0.35)',
+      ring: 'rgba(59, 130, 246, 0.32)',
       Icon: AltRouteIcon,
       label: step.node,
     };
@@ -46,7 +61,7 @@ function getNodeVisual(step) {
     return {
       color: '#14b8a6',
       bg: 'rgba(20, 184, 166, 0.14)',
-      ring: 'rgba(20, 184, 166, 0.35)',
+      ring: 'rgba(20, 184, 166, 0.32)',
       Icon: ManageSearchIcon,
       label: step?.tool || step.node,
     };
@@ -55,7 +70,7 @@ function getNodeVisual(step) {
     return {
       color: '#8b5cf6',
       bg: 'rgba(139, 92, 246, 0.14)',
-      ring: 'rgba(139, 92, 246, 0.35)',
+      ring: 'rgba(139, 92, 246, 0.32)',
       Icon: AutoAwesomeIcon,
       label: step.node || 'llm',
     };
@@ -63,7 +78,7 @@ function getNodeVisual(step) {
   return {
     color: '#64748b',
     bg: 'rgba(100, 116, 139, 0.14)',
-    ring: 'rgba(100, 116, 139, 0.35)',
+    ring: 'rgba(100, 116, 139, 0.32)',
     Icon: RadioButtonCheckedIcon,
     label: step?.node || 'step',
   };
@@ -72,25 +87,14 @@ function getNodeVisual(step) {
 function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
   const hasError = traceSteps.some((s) => s?.phase === 'error' || s?.node === 'error');
   const [expanded, setExpanded] = useState(hasError);
-
-  const defaultSelectedIndex = (() => {
-    const errIdx = traceSteps.findIndex((s) => s?.phase === 'error' || s?.node === 'error');
-    if (errIdx >= 0) return errIdx;
-    const endIdx = traceSteps.findIndex((s) => s?.phase === 'end');
-    return endIdx >= 0 ? endIdx : 0;
-  })();
-
-  const [selectedIndex, setSelectedIndex] = useState(defaultSelectedIndex);
+  const [selectedIndex, setSelectedIndex] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     if (hasError) {
       setExpanded(true);
     }
   }, [hasError]);
-
-  useEffect(() => {
-    setSelectedIndex(defaultSelectedIndex);
-  }, [defaultSelectedIndex, traceSteps.length]);
 
   if (!debugMode || !Array.isArray(traceSteps) || traceSteps.length === 0) {
     return null;
@@ -104,10 +108,15 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
   const models = [...new Set(traceSteps.map((s) => s?.model).filter(Boolean))];
   const tools = [...new Set(traceSteps.map((s) => s?.tool).filter(Boolean))];
 
-  const activeStep = traceSteps[selectedIndex] || traceSteps[0];
+  const activeStep = selectedIndex !== null ? traceSteps[selectedIndex] : null;
   const activeInputText = formatPayload(activeStep?.input);
   const activeOutputText = formatPayload(activeStep?.output);
-  const activeVisual = getNodeVisual(activeStep);
+  const activeVisual = activeStep ? getNodeVisual(activeStep) : null;
+
+  const handleSelectNode = (idx) => {
+    setSelectedIndex(idx);
+    setDrawerOpen(true);
+  };
 
   return (
     <Box
@@ -170,7 +179,6 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
             Execution Trace
           </Typography>
 
-          {/* Mini Circle Flow Preview in Header */}
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4, mx: 0.25 }}>
             {traceSteps.map((step, i) => {
               const vis = getNodeVisual(step);
@@ -186,7 +194,7 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
                     }}
                   />
                   {i < traceSteps.length - 1 && (
-                    <Box sx={{ width: 8, height: 1.5, bgcolor: 'divider', borderRadius: 1 }} />
+                    <Box sx={{ width: 6, height: 1.5, bgcolor: 'divider', borderRadius: 1 }} />
                   )}
                 </Box>
               );
@@ -247,108 +255,160 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
         </Box>
       </Box>
 
-      {/* Interactive Node Flow ("小圈圈走势图") + Selected Step Detail */}
+      {/* Vertical Circle Timeline */}
       <Collapse in={expanded} timeout="auto" unmountOnExit>
         <Box
+          data-testid="trace-node-flow"
           sx={{
             borderTop: '1px solid',
             borderColor: 'divider',
             px: 1.75,
-            py: 1.75,
+            py: 1.5,
             display: 'flex',
             flexDirection: 'column',
-            gap: 1.75,
           }}
         >
-          {/* Horizontal Circle Flow */}
-          <Box
-            data-testid="trace-node-flow"
-            sx={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              overflowX: 'auto',
-              pb: 0.5,
-              gap: 0,
-            }}
-          >
-            {traceSteps.map((step, idx) => {
-              const vis = getNodeVisual(step);
-              const StepIcon = vis.Icon;
-              const isSelected = idx === selectedIndex;
-              const duration =
-                typeof step?.duration_ms === 'number' && step.phase !== 'start'
-                  ? `${Math.round(step.duration_ms)} ms`
-                  : step?.phase || '';
+          {traceSteps.map((step, idx) => {
+            const vis = getNodeVisual(step);
+            const StepIcon = vis.Icon;
+            const isSelected = drawerOpen && idx === selectedIndex;
+            const summary = getStepSummary(step);
+            const duration =
+              typeof step?.duration_ms === 'number' && step.phase !== 'start'
+                ? `${Math.round(step.duration_ms)} ms`
+                : '';
 
-              return (
+            return (
+              <Box
+                key={`${step?.node || 'step'}-${idx}`}
+                sx={{ display: 'flex', alignItems: 'stretch', gap: 1.25 }}
+              >
+                {/* Left Vertical Rail + Circle Node */}
                 <Box
-                  key={`${step?.node || 'step'}-${idx}`}
-                  sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    width: 34,
+                    flexShrink: 0,
+                  }}
                 >
                   <Box
+                    component="button"
+                    type="button"
+                    data-testid={`trace-node-circle-${idx}`}
+                    aria-pressed={isSelected}
+                    aria-label={`Step ${idx + 1}: ${vis.label}`}
+                    onClick={() => handleSelectNode(idx)}
                     sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      minWidth: 74,
+                      width: 32,
+                      height: 32,
+                      borderRadius: '50%',
+                      border: '2px solid',
+                      borderColor: vis.color,
+                      bgcolor: isSelected ? vis.color : vis.bg,
+                      color: isSelected ? '#ffffff' : vis.color,
+                      display: 'grid',
+                      placeItems: 'center',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                      transition: 'all 150ms ease',
+                      boxShadow: isSelected ? `0 0 0 4px ${vis.ring}` : 'none',
+                      '&:hover': {
+                        transform: 'scale(1.06)',
+                        boxShadow: `0 0 0 4px ${vis.ring}`,
+                      },
+                      '&:focus-visible': {
+                        outline: '2px solid',
+                        outlineColor: 'primary.main',
+                        outlineOffset: 2,
+                      },
                     }}
                   >
-                    <Tooltip title={`${vis.label} (${step?.phase || 'step'}) — Click for details`}>
-                      <Box
-                        component="button"
-                        type="button"
-                        data-testid={`trace-node-circle-${idx}`}
-                        aria-pressed={isSelected}
-                        aria-label={`Step ${idx + 1}: ${vis.label}`}
-                        onClick={() => setSelectedIndex(idx)}
-                        sx={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: '50%',
-                          border: '2px solid',
-                          borderColor: vis.color,
-                          bgcolor: isSelected ? vis.color : vis.bg,
-                          color: isSelected ? '#ffffff' : vis.color,
-                          display: 'grid',
-                          placeItems: 'center',
-                          cursor: 'pointer',
-                          transition: 'all 160ms ease',
-                          boxShadow: isSelected ? `0 0 0 4px ${vis.ring}` : 'none',
-                          '&:hover': {
-                            transform: 'translateY(-1px)',
-                            boxShadow: `0 0 0 4px ${vis.ring}`,
-                          },
-                          '&:focus-visible': {
-                            outline: '2px solid',
-                            outlineColor: 'primary.main',
-                            outlineOffset: 2,
-                          },
-                        }}
-                      >
-                        <StepIcon sx={{ fontSize: 18 }} />
-                      </Box>
-                    </Tooltip>
-                    <Typography
-                      variant="caption"
+                    <StepIcon sx={{ fontSize: 16 }} />
+                  </Box>
+                  {idx < traceSteps.length - 1 && (
+                    <Box
                       sx={{
-                        mt: 0.65,
-                        fontWeight: isSelected ? 700 : 600,
-                        fontSize: '0.72rem',
-                        color: isSelected ? 'text.primary' : 'text.secondary',
-                        maxWidth: 88,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        width: 2,
+                        flexGrow: 1,
+                        minHeight: 16,
+                        bgcolor: 'divider',
+                        my: 0.35,
+                        borderRadius: 1,
                       }}
-                    >
+                    />
+                  )}
+                </Box>
+
+                {/* Clickable Row Card */}
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => handleSelectNode(idx)}
+                  sx={{
+                    flexGrow: 1,
+                    minWidth: 0,
+                    mb: idx < traceSteps.length - 1 ? 1 : 0,
+                    px: 1.25,
+                    py: 0.75,
+                    borderRadius: '10px',
+                    border: '1px solid',
+                    borderColor: isSelected ? vis.color : 'divider',
+                    bgcolor: (theme) =>
+                      isSelected
+                        ? vis.bg
+                        : theme.palette.mode === 'dark'
+                        ? 'rgba(30, 41, 59, 0.35)'
+                        : '#F8FAFC',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    transition: 'all 150ms ease',
+                    '&:hover': {
+                      borderColor: vis.color,
+                    },
+                  }}
+                >
+                  <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, fontFamily: MONO_FONT }}>
                       {vis.label}
                     </Typography>
+                    {step?.phase && (
+                      <Chip
+                        size="small"
+                        label={step.phase}
+                        sx={{ height: 18, fontSize: '0.67rem', fontFamily: MONO_FONT }}
+                      />
+                    )}
+                    {summary && (
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          fontFamily: MONO_FONT,
+                          fontSize: '0.7rem',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          maxWidth: 260,
+                        }}
+                      >
+                        {summary}
+                      </Typography>
+                    )}
+                  </Box>
+
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
                     {duration && (
                       <Typography
                         variant="caption"
                         sx={{
                           fontFamily: MONO_FONT,
-                          fontSize: '0.66rem',
+                          fontSize: '0.7rem',
                           color: 'text.secondary',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -356,138 +416,105 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
                         {duration}
                       </Typography>
                     )}
+                    <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
                   </Box>
-
-                  {idx < traceSteps.length - 1 && (
-                    <Box
-                      sx={{
-                        width: 28,
-                        height: 2,
-                        bgcolor: 'divider',
-                        borderRadius: 1,
-                        mt: -3.25,
-                        position: 'relative',
-                        '&::after': {
-                          content: '""',
-                          position: 'absolute',
-                          right: -1,
-                          top: -3,
-                          width: 0,
-                          height: 0,
-                          borderTop: '4px solid transparent',
-                          borderBottom: '4px solid transparent',
-                          borderLeft: '5px solid',
-                          borderLeftColor: 'text.disabled',
-                        },
-                      }}
-                    />
-                  )}
                 </Box>
-              );
-            })}
-          </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Collapse>
 
-          {/* Selected Step Detail Card */}
-          {activeStep && (
-            <Box
-              data-testid="trace-step-detail"
-              sx={{
-                p: 1.5,
-                borderRadius: '10px',
-                border: '1px solid',
-                borderColor: 'divider',
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.45)' : '#F8FAFC',
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 1,
-                  mb: activeInputText || activeOutputText ? 1 : 0,
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-                  <Box
-                    sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      bgcolor: activeVisual.color,
-                    }}
+      {/* Left Slide-Out Step Detail Panel */}
+      <Drawer
+        anchor="left"
+        open={drawerOpen && Boolean(activeStep)}
+        onClose={() => setDrawerOpen(false)}
+        PaperProps={{
+          sx: {
+            width: { xs: '100%', sm: 460 },
+            p: 2.5,
+            bgcolor: 'background.paper',
+          },
+        }}
+      >
+        {activeStep && activeVisual && (
+          <Box data-testid="trace-step-detail" sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Box
+                  sx={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    bgcolor: activeVisual.color,
+                    boxShadow: `0 0 0 3px ${activeVisual.bg}`,
+                  }}
+                />
+                <Typography variant="subtitle1" sx={{ fontWeight: 700, fontFamily: MONO_FONT }}>
+                  {activeVisual.label}
+                </Typography>
+                {activeStep.phase && (
+                  <Chip
+                    size="small"
+                    label={activeStep.phase}
+                    sx={{ height: 20, fontSize: '0.7rem', fontFamily: MONO_FONT }}
                   />
-                  <Typography variant="caption" sx={{ fontWeight: 700, fontFamily: MONO_FONT }}>
-                    {activeStep.node}
-                  </Typography>
-                  {activeStep.phase && (
-                    <Chip
-                      size="small"
-                      label={activeStep.phase}
-                      sx={{ height: 18, fontSize: '0.68rem', fontFamily: MONO_FONT }}
-                    />
-                  )}
-                  {activeStep.tool && (
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      label={`tool: ${activeStep.tool}`}
-                      sx={{ height: 18, fontSize: '0.68rem', fontFamily: MONO_FONT }}
-                    />
-                  )}
-                  {activeStep.model && (
-                    <Chip
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      label={activeStep.model}
-                      sx={{ height: 18, fontSize: '0.68rem', fontFamily: MONO_FONT }}
-                    />
-                  )}
-                </Box>
-
-                {typeof activeStep.duration_ms === 'number' && (
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontFamily: MONO_FONT,
-                      fontSize: '0.72rem',
-                      color: 'text.secondary',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {Math.round(activeStep.duration_ms)} ms
-                  </Typography>
                 )}
               </Box>
+              <IconButton onClick={() => setDrawerOpen(false)} size="small" aria-label="Close trace detail">
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </Box>
 
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+              {activeStep.model && (
+                <Chip
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  label={`model: ${activeStep.model}`}
+                  sx={{ fontFamily: MONO_FONT, fontSize: '0.72rem' }}
+                />
+              )}
+              {activeStep.tool && (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`tool: ${activeStep.tool}`}
+                  sx={{ fontFamily: MONO_FONT, fontSize: '0.72rem' }}
+                />
+              )}
+              {typeof activeStep.duration_ms === 'number' && (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={`${Math.round(activeStep.duration_ms)} ms`}
+                  sx={{ fontFamily: MONO_FONT, fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums' }}
+                />
+              )}
+            </Box>
+
+            <Box sx={{ flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
               {activeInputText && (
-                <Box sx={{ mt: 1 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 0.35 }}
-                  >
+                <Box>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
                     Input
                   </Typography>
                   <Box
                     component="pre"
                     sx={{
                       m: 0,
-                      p: 1,
-                      borderRadius: '8px',
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark' ? 'rgba(2, 6, 23, 0.7)' : '#FFFFFF',
+                      p: 1.5,
+                      borderRadius: '10px',
+                      bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                       border: '1px solid',
                       borderColor: 'divider',
                       fontFamily: MONO_FONT,
-                      fontSize: '0.73rem',
+                      fontSize: '0.76rem',
                       whiteSpace: 'pre-wrap',
                       overflowWrap: 'anywhere',
                       wordBreak: 'break-word',
-                      maxHeight: 180,
-                      overflowY: 'auto',
                     }}
                   >
                     {activeInputText}
@@ -496,40 +523,40 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
               )}
 
               {activeOutputText && (
-                <Box sx={{ mt: 1 }}>
-                  <Typography
-                    variant="caption"
-                    sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 0.35 }}
-                  >
+                <Box>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
                     Output
                   </Typography>
                   <Box
                     component="pre"
                     sx={{
                       m: 0,
-                      p: 1,
-                      borderRadius: '8px',
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark' ? 'rgba(2, 6, 23, 0.7)' : '#FFFFFF',
+                      p: 1.5,
+                      borderRadius: '10px',
+                      bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
                       border: '1px solid',
                       borderColor: 'divider',
                       fontFamily: MONO_FONT,
-                      fontSize: '0.73rem',
+                      fontSize: '0.76rem',
                       whiteSpace: 'pre-wrap',
                       overflowWrap: 'anywhere',
                       wordBreak: 'break-word',
-                      maxHeight: 220,
-                      overflowY: 'auto',
                     }}
                   >
                     {activeOutputText}
                   </Box>
                 </Box>
               )}
+
+              {!activeInputText && !activeOutputText && (
+                <Typography variant="body2" color="text.secondary">
+                  No input/output payload recorded for this step.
+                </Typography>
+              )}
             </Box>
-          )}
-        </Box>
-      </Collapse>
+          </Box>
+        )}
+      </Drawer>
     </Box>
   );
 }
