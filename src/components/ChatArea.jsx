@@ -974,8 +974,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               </Box>
             </Box>
 
-            {/* AI Response or Early Stop */}
-            {message.response
+            {/* AI Response, Live Trace, or Early Stop */}
+            {(message.response || message.error || (debugMode && message.trace_steps?.length > 0))
               ? renderResponse(message)
               : message.stopped && (
                   <Box sx={{ ml: '44px', mb: 2 }}>

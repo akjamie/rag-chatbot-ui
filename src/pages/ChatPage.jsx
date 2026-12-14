@@ -38,7 +38,7 @@ function ChatPage({ user }) {
 
   return (
     <Box sx={{ 
-      height: 'calc(100vh - 60px)', 
+      height: '100%', 
       display: 'flex',
       overflow: 'hidden',
       position: 'relative',
@@ -46,10 +46,10 @@ function ChatPage({ user }) {
     }}>
       <Box
         sx={{
-          width: sidebarOpen ? '280px' : '0px',
+          width: sidebarOpen ? '240px' : '0px',
           transition: 'all 0.3s ease',
           borderRight: '1px solid',
-          borderColor: theme => theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
+          borderColor: 'divider',
           height: '100%',
           overflow: 'hidden',
           flexShrink: 0,
@@ -59,7 +59,7 @@ function ChatPage({ user }) {
         }}
       >
         <Box sx={{ 
-          width: '280px',
+          width: '240px',
           height: '100%',
           overflow: 'auto',
           '&::-webkit-scrollbar': {
@@ -94,7 +94,7 @@ function ChatPage({ user }) {
         aria-label={sidebarOpen ? 'Collapse chat history' : 'Expand chat history'}
         sx={{
           position: 'absolute',
-          left: sidebarOpen ? '268px' : '8px',
+          left: sidebarOpen ? '228px' : '8px',
           top: '50%',
           transform: 'translateY(-50%)',
           bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(45, 45, 45, 0.9)' : 'rgba(255, 255, 255, 0.9)',
