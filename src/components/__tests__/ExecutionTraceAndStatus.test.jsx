@@ -142,6 +142,9 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     fireEvent.click(screen.getByTestId('trace-node-circle-1'));
     expect(screen.getAllByText(/document_retriever/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/85 ms/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('trace-step-detail')).toHaveTextContent('count');
+    expect(screen.getByTestId('trace-step-detail')).toHaveTextContent('2');
+    fireEvent.click(screen.getByRole('button', { name: /raw json/i }));
     expect(screen.getByTestId('trace-step-detail')).toHaveTextContent('"count": 2');
   });
 

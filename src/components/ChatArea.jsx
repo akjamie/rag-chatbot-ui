@@ -505,8 +505,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   };
 
   const renderResponse = (message) => {
-    console.log('renderResponse called with:', message);
-    if (!message.response) return null;
+    const hasLiveTrace = debugMode && Array.isArray(message.trace_steps) && message.trace_steps.length > 0;
+    if (!message.response && !message.error && !hasLiveTrace) return null;
 
     const isError = message.error || message.httpStatus >= 400;
     console.log('Message status:', { isError, httpStatus: message.httpStatus });
@@ -585,7 +585,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   confidence={message.confidence ?? message.metadata?.confidence}
                 />
 
-                {(message.refusal || message.metadata?.refusal) ? (
+                {!message.response && hasLiveTrace && isLoading ? (
+                  <Box sx={{ mt: 1 }}>
+                    <ThinkingIndicator statusLabel={streamStatus} />
+                  </Box>
+                ) : (message.refusal || message.metadata?.refusal) ? (
                   <Alert
                     severity="warning"
                     variant="outlined"
@@ -1035,8 +1039,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           </Box>
         ))}
 
-        {/* Show loading indicator only while waiting for first token */}
-        {isLoading && !messages[messages.length - 1]?.response && (
+        {/* Show loading indicator only while waiting for first token (and no live trace bubble yet) */}
+        {isLoading && !messages[messages.length - 1]?.response && !(debugMode && messages[messages.length - 1]?.trace_steps?.length > 0) && (
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
             <Avatar
               sx={{

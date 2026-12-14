@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Box, Chip, Collapse, Drawer, IconButton, Typography } from '@mui/material';
+import { Box, Button, Chip, Collapse, Drawer, IconButton, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CloseIcon from '@mui/icons-material/Close';
 import TerminalIcon from '@mui/icons-material/Terminal';
@@ -21,6 +21,158 @@ function formatPayload(value) {
   } catch {
     return String(value);
   }
+}
+
+function cleanSnippetText(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function parseDocList(value) {
+  if (Array.isArray(value) && value.some((item) => item && (item.page_content || item.content))) {
+    return value;
+  }
+  if (value && typeof value === 'object' && Array.isArray(value.documents)) {
+    return value.documents;
+  }
+  return null;
+}
+
+function StructuredPayloadView({ label, value, showRaw }) {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'object' && Object.keys(value).length === 0) return null;
+  const rawText = formatPayload(value);
+  if (!rawText) return null;
+
+  if (showRaw) {
+    return (
+      <Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+          {label} (Raw JSON)
+        </Typography>
+        <Box
+          component="pre"
+          sx={{
+            m: 0,
+            p: 1.5,
+            borderRadius: '10px',
+            bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
+            border: '1px solid',
+            borderColor: 'divider',
+            fontFamily: MONO_FONT,
+            fontSize: '0.76rem',
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+          }}
+        >
+          {rawText}
+        </Box>
+      </Box>
+    );
+  }
+
+  const docs = parseDocList(value);
+  if (docs) {
+    return (
+      <Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.75 }}>
+          {label} · {docs.length} Document{docs.length === 1 ? '' : 's'}
+        </Typography>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {docs.map((doc, idx) => {
+            const meta = doc.metadata || {};
+            const source = meta.source || doc.source || `Document #${idx + 1}`;
+            const snippet = cleanSnippetText(doc.page_content || doc.content || '');
+            return (
+              <Box
+                key={idx}
+                sx={{
+                  p: 1.5,
+                  borderRadius: '10px',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#fafafa'),
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 0.75, flexWrap: 'wrap' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'primary.main', fontFamily: MONO_FONT }}>
+                    {source}
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 0.5 }}>
+                    {meta.source_type && (
+                      <Chip size="small" label={meta.source_type} sx={{ height: 18, fontSize: '0.65rem' }} />
+                    )}
+                    {meta.chunk_type && (
+                      <Chip size="small" variant="outlined" label={meta.chunk_type} sx={{ height: 18, fontSize: '0.65rem' }} />
+                    )}
+                  </Box>
+                </Box>
+                <Typography variant="body2" sx={{ fontSize: '0.8rem', lineHeight: 1.55, color: 'text.primary', whiteSpace: 'pre-line' }}>
+                  {snippet.slice(0, 420)}{snippet.length > 420 ? '…' : ''}
+                </Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
+    );
+  }
+
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    const entries = Object.entries(value).filter(([, v]) => v !== undefined && v !== null && v !== '');
+    return (
+      <Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.75 }}>
+          {label}
+        </Typography>
+        <Box
+          sx={{
+            p: 1.5,
+            borderRadius: '10px',
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#fafafa'),
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+          }}
+        >
+          {entries.map(([k, v]) => {
+            const displayVal = typeof v === 'string' ? cleanSnippetText(v) : formatPayload(v);
+            return (
+              <Box key={k} sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, fontFamily: MONO_FONT, fontSize: '0.7rem' }}>
+                  {k}
+                </Typography>
+                <Typography variant="body2" sx={{ fontSize: '0.82rem', lineHeight: 1.5, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
+                  {displayVal}
+                </Typography>
+              </Box>
+            );
+          })}
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Box>
+      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
+        {label}
+      </Typography>
+      <Box sx={{ p: 1.5, borderRadius: '10px', border: '1px solid', borderColor: 'divider', bgcolor: 'background.default' }}>
+        <Typography variant="body2" sx={{ fontSize: '0.82rem', lineHeight: 1.55, whiteSpace: 'pre-line' }}>
+          {cleanSnippetText(rawText)}
+        </Typography>
+      </Box>
+    </Box>
+  );
 }
 
 function getStepSummary(step) {
@@ -89,6 +241,7 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
   const [expanded, setExpanded] = useState(hasError);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   useEffect(() => {
     if (hasError) {
@@ -462,9 +615,19 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
                   />
                 )}
               </Box>
-              <IconButton onClick={() => setDrawerOpen(false)} size="small" aria-label="Close trace detail">
-                <CloseIcon fontSize="small" />
-              </IconButton>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                <Button
+                  size="small"
+                  variant={showRawJson ? 'contained' : 'outlined'}
+                  onClick={() => setShowRawJson((v) => !v)}
+                  sx={{ py: 0.25, px: 1, fontSize: '0.72rem', minWidth: 'auto', borderColor: 'divider' }}
+                >
+                  {showRawJson ? 'Structured' : 'Raw JSON'}
+                </Button>
+                <IconButton onClick={() => setDrawerOpen(false)} size="small" aria-label="Close trace detail">
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              </Box>
             </Box>
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
@@ -496,57 +659,8 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
             </Box>
 
             <Box sx={{ flexGrow: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {activeInputText && (
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
-                    Input
-                  </Typography>
-                  <Box
-                    component="pre"
-                    sx={{
-                      m: 0,
-                      p: 1.5,
-                      borderRadius: '10px',
-                      bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      fontFamily: MONO_FONT,
-                      fontSize: '0.76rem',
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {activeInputText}
-                  </Box>
-                </Box>
-              )}
-
-              {activeOutputText && (
-                <Box>
-                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, display: 'block', mb: 0.5 }}>
-                    Output
-                  </Typography>
-                  <Box
-                    component="pre"
-                    sx={{
-                      m: 0,
-                      p: 1.5,
-                      borderRadius: '10px',
-                      bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0b1120' : '#f8fafc'),
-                      border: '1px solid',
-                      borderColor: 'divider',
-                      fontFamily: MONO_FONT,
-                      fontSize: '0.76rem',
-                      whiteSpace: 'pre-wrap',
-                      overflowWrap: 'anywhere',
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {activeOutputText}
-                  </Box>
-                </Box>
-              )}
+              <StructuredPayloadView label="Input" value={activeStep.input} showRaw={showRawJson} />
+              <StructuredPayloadView label="Output" value={activeStep.output} showRaw={showRawJson} />
 
               {!activeInputText && !activeOutputText && (
                 <Typography variant="body2" color="text.secondary">
