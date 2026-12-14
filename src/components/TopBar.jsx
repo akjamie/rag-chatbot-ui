@@ -37,15 +37,30 @@ function TopBar() {
         flexShrink: 0
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-          Knowledge Studio
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <Box
+          sx={{
+            width: 30,
+            height: 30,
+            borderRadius: '8px',
+            bgcolor: 'primary.main',
+            color: '#fff',
+            display: 'grid',
+            placeItems: 'center',
+            fontWeight: 700,
+            fontSize: '0.82rem'
+          }}
+        >
+          RC
+        </Box>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.92rem' }}>
+          RAG Chatbot
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.disabled', fontSize: '0.85rem' }}>
           /
         </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.85rem' }}>
-          Chat
+        <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
+          Knowledge Chat
         </Typography>
       </Box>
 

@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import ChatPage from './pages/ChatPage';
 import LoginPage from './pages/LoginPage';
 import TopBar from './components/TopBar';
-import StudioSidebar from './components/StudioSidebar';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
@@ -39,16 +38,13 @@ function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
-        <Box sx={{ display: 'flex', height: '100vh', bgcolor: 'background.default', overflow: 'hidden' }}>
-          <StudioSidebar user={user} />
-          <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0, height: '100vh' }}>
-            <TopBar user={user} />
-            <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'hidden' }}>
-              <Routes>
-                <Route path="/" element={<ChatPage user={user} />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Box>
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', bgcolor: 'background.default', overflow: 'hidden' }}>
+          <TopBar user={user} />
+          <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'hidden' }}>
+            <Routes>
+              <Route path="/" element={<ChatPage user={user} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           </Box>
         </Box>
       </BrowserRouter>
