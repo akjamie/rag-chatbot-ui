@@ -22,15 +22,15 @@ Need orientation? `asdlc status <ID>` (where am I / next command) and `asdlc doc
 ## System status (from the knowledge graph, generated - do not hand-edit)
 
 God nodes (most connected):
-  1. @mui/material - 26 edges
+  1. @mui/material - 27 edges
   2. ChatArea() - 22 edges
-  3. react - 21 edges
-  4. @mui/icons-material - 16 edges
+  3. react - 22 edges
+  4. @mui/icons-material - 18 edges
   5. DocumentIndexPanel() - 14 edges
-  6. TopBar() - 12 edges
+  6. TopBar() - 11 edges
   7. vitest - 10 edges
-  8. App() - 8 edges
-  9. @testing-library/react - 8 edges
+  8. @testing-library/react - 8 edges
+  9. v1_intent - 8 edges
   10. v1_intent - 8 edges
 
 _Architectural hubs = the most-connected modules. Run `asdlc new <change>`
