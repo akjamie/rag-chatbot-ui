@@ -143,23 +143,39 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
                     : 'rgba(15, 23, 42, 0.04)',
                 },
                 position: 'relative',
+                pr: 1,
                 '& .MuiIconButton-root': {
-                  display: 'none'
+                  opacity: 0,
+                  transition: 'opacity 150ms ease'
                 },
-                '&:hover .MuiIconButton-root': {
-                  display: 'inline-flex'
+                '&:hover .MuiIconButton-root, &:focus-within .MuiIconButton-root': {
+                  opacity: 1
                 }
               }}
             >
               <ListItemText 
                 primary={history.title || 'New Chat'} 
                 sx={{
+                  minWidth: 0,
                   '& .MuiListItemText-primary': {
                     fontSize: '0.9375rem',
-                    fontWeight: currentSession?.session_id === history.session_id ? 500 : 400
+                    fontWeight: currentSession?.session_id === history.session_id ? 600 : 400,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
                   }
                 }}
               />
+              <Tooltip title="Delete chat">
+                <IconButton
+                  size="small"
+                  aria-label={`Delete ${history.title || 'chat'}`}
+                  onClick={(e) => handleDeleteClick(e, history.session_id)}
+                  sx={{ color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </ListItem>
           ))
         )}

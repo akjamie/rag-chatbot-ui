@@ -130,7 +130,7 @@ function TopBar({ user }) {
           <MenuItem disabled sx={{ fontSize: '0.8rem', opacity: 0.8 }}>
             User: {user?.name || user?.id || '123'}
           </MenuItem>
-          <MenuItem onClick={handleLogout}>Logout</MenuItem>
+          <MenuItem onClick={handleLogout}>Sign out</MenuItem>
         </Menu>
       </Toolbar>
     </AppBar>

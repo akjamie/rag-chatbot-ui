@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, IconButton, Link, Paper, Snackbar, TextField, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, IconButton, Link, Paper, Snackbar, TextField, Tooltip, Typography } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getChatHistory, streamChatQuery, updateMessageLike } from '../services/api';
@@ -234,8 +235,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       setInput('');
     }
 
-    // Generate a temporary request ID for the new message
-    const tempRequestId = `temp_${Date.now()}`;
+    // Generate a temporary request ID for the new message (reuse on retry)
+    const isRetry = Boolean(retryMessage && originalRequestId);
+    const tempRequestId = isRetry ? originalRequestId : `temp_${Date.now()}`;
 
     // For new chat (no session), clear existing messages
     if (!currentSession?.session_id) {
@@ -248,7 +250,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       }]);
     } else {
       // For existing chat or retry
-      if (retryMessage) {
+      if (isRetry) {
         setMessages(prev => prev.map(msg =>
           msg.request_id === originalRequestId && msg.error
             ? {
@@ -429,20 +431,17 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   };
 
   const handleSuggestedQuestion = (question) => {
-    // Generate a temporary request ID for the suggested question
-    const tempRequestId = `temp_${Date.now()}`;
+    handleSend(question);
+  };
 
-    // Add the question as a user message first
-    setMessages(prev => [...prev, {
-      user_input: question,
-      response: null,
-      request_id: tempRequestId,  // Add the tempRequestId here
-      session_id: currentSession?.session_id,
-      error: false
-    }]);
-
-    // Pass both the question and the tempRequestId to handleSend
-    handleSend(question, tempRequestId);  // Changed to pass tempRequestId as originalRequestId
+  const handleCopyResponse = (text) => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text);
+    setToast({
+      open: true,
+      message: 'Response copied to clipboard',
+      severity: 'success'
+    });
   };
 
   const handleLike = async (messageId, liked) => {
@@ -666,7 +665,20 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </Typography>
                 )}
 
-                <Box sx={{ mt: 1, display: 'flex', gap: 1 }}>
+                <Box sx={{ mt: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <Tooltip title="Copy response">
+                    <IconButton
+                      size="small"
+                      aria-label="Copy response"
+                      onClick={() => handleCopyResponse(message.response)}
+                      sx={{
+                        padding: '4px',
+                        '& .MuiSvgIcon-root': { fontSize: '0.9rem' }
+                      }}
+                    >
+                      <ContentCopyIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                   <IconButton
                     size="small"
                     aria-label="Like message"
@@ -685,7 +697,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     size="small"
                     aria-label="Dislike message"
                     onClick={() => handleLike(message.request_id, false)}
-                    color={message.liked === false ? 'primary' : 'default'}
+                    color={message.liked === false ? 'error' : 'default'}
                     sx={{
                       padding: '4px',  // Make button smaller
                       '& .MuiSvgIcon-root': {
@@ -911,8 +923,24 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               </Box>
             </Box>
 
-            {/* AI Response */}
-            {message.response && renderResponse(message)}
+            {/* AI Response or Early Stop */}
+            {message.response
+              ? renderResponse(message)
+              : message.stopped && (
+                  <Box sx={{ ml: '44px', mb: 2 }}>
+                    <Alert
+                      severity="info"
+                      variant="outlined"
+                      action={
+                        <Button size="small" onClick={() => handleSend(message.user_input, message.request_id)}>
+                          Retry
+                        </Button>
+                      }
+                    >
+                      Generation stopped before a response was received.
+                    </Alert>
+                  </Box>
+                )}
 
             {/* Suggested Questions */}
             {message.suggested_questions?.length > 0 && (
@@ -960,8 +988,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           </Box>
         ))}
 
-        {/* Show loading indicator after the last message */}
-        {isLoading && (
+        {/* Show loading indicator only while waiting for first token */}
+        {isLoading && !messages[messages.length - 1]?.response && (
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, mb: 2 }}>
             <Avatar
               sx={{

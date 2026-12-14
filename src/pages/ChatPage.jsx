@@ -38,7 +38,7 @@ function ChatPage({ user }) {
 
   return (
     <Box sx={{ 
-      height: 'calc(100vh - 64px)', 
+      height: 'calc(100vh - 60px)', 
       display: 'flex',
       overflow: 'hidden',
       position: 'relative',
@@ -78,7 +78,10 @@ function ChatPage({ user }) {
         }}>
           <ChatHistory 
             histories={chatHistories}
-            onSelectChat={setSelectedChat}
+            onSelectChat={(chat) => {
+              setSelectedChat(chat);
+              setCurrentSession(chat);
+            }}
             onDeleteHistory={loadChatHistories}
             currentSession={currentSession}
             onNewChat={handleNewChat}
@@ -88,9 +91,10 @@ function ChatPage({ user }) {
 
       <IconButton
         onClick={() => setSidebarOpen(!sidebarOpen)}
+        aria-label={sidebarOpen ? 'Collapse chat history' : 'Expand chat history'}
         sx={{
           position: 'absolute',
-          left: sidebarOpen ? '260px' : '0px',
+          left: sidebarOpen ? '268px' : '8px',
           top: '50%',
           transform: 'translateY(-50%)',
           bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(45, 45, 45, 0.9)' : 'rgba(255, 255, 255, 0.9)',
