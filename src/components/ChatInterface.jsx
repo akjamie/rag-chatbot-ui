@@ -3,6 +3,7 @@ import { Box, Grid } from '@mui/material';
 import ChatHistory from './ChatHistory';
 import ChatArea from './ChatArea';
 import TopBar from './TopBar';
+import StudioSidebar from './StudioSidebar';
 import { getChatHistories } from '../services/api';
 
 function ChatInterface() {
@@ -68,22 +69,25 @@ function ChatInterface() {
   };
 
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <TopBar user={user} />
-      <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
-        <ChatHistory 
-          histories={chatHistories}
-          onSelectChat={handleSelectChat}
-          onDeleteHistory={handleDeleteHistory}
-          currentSession={currentSession}
-          onNewChat={handleNewChat}
-        />
-        <Box sx={{ flexGrow: 1 }}>
-          <ChatArea 
-            selectedChat={selectedChat}
-            user={user}
-            onNewSession={handleNewSession}
+    <Box sx={{ height: '100vh', display: 'flex', bgcolor: 'background.default', overflow: 'hidden' }}>
+      <StudioSidebar user={user} />
+      <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0, height: '100vh' }}>
+        <TopBar />
+        <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden', minHeight: 0 }}>
+          <ChatHistory 
+            histories={chatHistories}
+            onSelectChat={handleSelectChat}
+            onDeleteHistory={handleDeleteHistory}
+            currentSession={currentSession}
+            onNewChat={handleNewChat}
           />
+          <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <ChatArea 
+              selectedChat={selectedChat}
+              user={user}
+              onNewSession={handleNewSession}
+            />
+          </Box>
         </Box>
       </Box>
     </Box>

@@ -772,9 +772,43 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       display: 'flex',
       flexDirection: 'column',
       height: '100%',
-      bgcolor: 'background.chat',
+      bgcolor: 'background.default',
       position: 'relative'
     }}>
+      <Box
+        sx={{
+          px: 3,
+          py: 1.5,
+          borderBottom: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
+          flexShrink: 0
+        }}
+      >
+        <Box>
+          <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+            Knowledge chat
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Grounded in your knowledge base
+          </Typography>
+        </Box>
+        <Typography
+          variant="caption"
+          sx={{
+            color: 'text.secondary',
+            fontFamily: '"JetBrains Mono", monospace',
+            fontSize: '0.72rem',
+            display: { xs: 'none', sm: 'block' }
+          }}
+        >
+          Debug: {debugMode ? 'ON' : 'OFF'} · qwen3.8-flash · bge-reranker-v2-m3 · laya shadow
+        </Typography>
+      </Box>
       <Box
         ref={messagesContainerRef}
         sx={{
@@ -814,7 +848,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 width: 48,
                 height: 48,
                 borderRadius: '14px',
-                bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : '#EFF6FF',
+                bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.16)' : 'rgba(14, 124, 102, 0.1)',
                 color: 'primary.main',
                 display: 'grid',
                 placeItems: 'center',
@@ -826,10 +860,10 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               <AutoAwesomeOutlinedIcon sx={{ fontSize: 24 }} />
             </Box>
             <Typography variant="h5" sx={{ fontWeight: 700, letterSpacing: '-0.02em', mb: 1 }}>
-              Ask your Knowledge Base
+              Ask your knowledge base
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 480, mb: 3.5 }}>
-              Grounded answers powered by BAAI/bge-m3 retrieval, cross-encoder reranking, and verifiable citations.
+              Find reliable answers grounded in your documents, with verifiable citations.
             </Typography>
             <Box
               sx={{
@@ -837,22 +871,31 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
                 gap: 1.5,
                 width: '100%',
-                maxWidth: 720,
+                maxWidth: 740,
               }}
             >
               {[
-                'Which reranker model and Qdrant collection does Acme Inference use?',
-                'What documents are currently indexed in the knowledge base?',
-                'Explain how RAG retrieval and reranking improve answer quality'
+                {
+                  title: 'Explore your setup',
+                  prompt: 'Which reranker model and Qdrant collection does Acme Inference use?'
+                },
+                {
+                  title: 'Browse documents',
+                  prompt: 'What documents are currently indexed in the knowledge base?'
+                },
+                {
+                  title: 'Understand retrieval',
+                  prompt: 'How do RAG retrieval and reranking improve answer quality?'
+                }
               ].map((starter) => (
                 <Paper
-                  key={starter}
+                  key={starter.prompt}
                   component="button"
                   type="button"
-                  onClick={() => handleSuggestedQuestion(starter)}
+                  onClick={() => handleSuggestedQuestion(starter.prompt)}
                   elevation={0}
                   sx={{
-                    p: 1.75,
+                    p: 2,
                     textAlign: 'left',
                     borderRadius: '12px',
                     border: '1px solid',
@@ -862,12 +905,16 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     transition: 'all 150ms ease',
                     '&:hover': {
                       borderColor: 'primary.main',
+                      bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.08)' : 'rgba(14, 124, 102, 0.04)',
                       transform: 'translateY(-1px)',
                     },
                   }}
                 >
-                  <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', lineHeight: 1.45 }}>
-                    {starter}
+                  <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 700, display: 'block', mb: 0.75 }}>
+                    {starter.title}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.primary', lineHeight: 1.45, fontSize: '0.82rem' }}>
+                    {starter.prompt}
                   </Typography>
                 </Paper>
               ))}

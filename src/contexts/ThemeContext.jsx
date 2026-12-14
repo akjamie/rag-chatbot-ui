@@ -7,7 +7,7 @@ const ThemeContext = createContext(null);
 export function ThemeProvider({ children }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const savedTheme = localStorage.getItem('theme');
-    return savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return savedTheme === 'dark';
   });
 
   useEffect(() => {
@@ -26,23 +26,23 @@ export function ThemeProvider({ children }) {
     palette: {
       mode: isDarkMode ? 'dark' : 'light',
       primary: {
-        main: isDarkMode ? '#3b82f6' : '#2563eb',
-        dark: '#1d4ed8',
-        light: '#60a5fa'
+        main: isDarkMode ? '#14b8a6' : '#0E7C66',
+        dark: '#0B6654',
+        light: '#5eead4'
       },
       background: {
-        default: isDarkMode ? '#0b1120' : '#f8fafc',
-        paper: isDarkMode ? '#111827' : '#ffffff',
-        chat: isDarkMode ? '#0f172a' : '#ffffff',
+        default: isDarkMode ? '#0b1120' : '#FAFAFA',
+        paper: isDarkMode ? '#111827' : '#FFFFFF',
+        chat: isDarkMode ? '#0f172a' : '#FFFFFF',
         message: {
-          user: '#2563eb',
-          ai: isDarkMode ? 'rgba(30, 41, 59, 0.7)' : '#f1f5f9'
+          user: '#0E7C66',
+          ai: isDarkMode ? 'rgba(30, 41, 59, 0.7)' : '#F3F4F6'
         }
       },
-      divider: isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+      divider: isDarkMode ? 'rgba(148, 163, 184, 0.14)' : '#E5E7EB',
       text: {
-        primary: isDarkMode ? '#f1f5f9' : '#0f172a',
-        secondary: isDarkMode ? '#94a3b8' : '#475569'
+        primary: isDarkMode ? '#f1f5f9' : '#111827',
+        secondary: isDarkMode ? '#94a3b8' : '#6B7280'
       }
     },
     components: {
@@ -68,10 +68,10 @@ export function ThemeProvider({ children }) {
           {
             props: { variant: 'newChat' },
             style: {
-              backgroundColor: isDarkMode ? '#2563eb' : '#0f172a',
+              backgroundColor: isDarkMode ? '#14b8a6' : '#0E7C66',
               color: '#ffffff',
               '&:hover': {
-                backgroundColor: isDarkMode ? '#1d4ed8' : '#1e293b'
+                backgroundColor: isDarkMode ? '#0d9488' : '#0B6654'
               }
             }
           }

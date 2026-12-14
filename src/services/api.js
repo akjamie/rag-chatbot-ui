@@ -43,8 +43,16 @@ chatApi.interceptors.request.use((config) => {
   if (user?.id) {
     config.headers['X-User-Id'] = user.id;
   }
+  if (user?.role) {
+    config.headers['X-User-Role'] = user.role;
+  }
   return config;
 });
+
+export const getAuthConfig = async () => {
+  const response = await chatApi.get('/auth/config');
+  return response.data;
+};
 
 docLogApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
@@ -54,6 +62,9 @@ docLogApi.interceptors.request.use((config) => {
   }
   if (user?.id) {
     config.headers['X-User-Id'] = user.id;
+  }
+  if (user?.role) {
+    config.headers['X-User-Role'] = user.role;
   }
   return config;
 });
