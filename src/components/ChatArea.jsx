@@ -898,7 +898,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             display: { xs: 'none', sm: 'block' }
           }}
         >
-          Debug: {debugMode ? 'ON' : 'OFF'} · qwen3.8-flash · bge-reranker-v2-m3 · laya shadow
+          Debug: {debugMode ? 'ON' : 'OFF'} · Grounded RAG
         </Typography>
       </Box>
       <Box
