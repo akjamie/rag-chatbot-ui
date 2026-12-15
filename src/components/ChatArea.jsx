@@ -52,10 +52,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       return {
         style: saved.style || 'auto',
         language: saved.language || 'auto',
-        format: saved.format || 'auto',
       };
     } catch {
-      return { style: 'auto', language: 'auto', format: 'auto' };
+      return { style: 'auto', language: 'auto' };
     }
   });
 
@@ -721,17 +720,33 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                       const label = `[${normalized.marker}] ${normalized.title || normalized.source || 'Source'}${normalized.page_no ? ` · p.${normalized.page_no}` : ''}`;
                       const key = normalized.chunk_id || normalized.doc_id || normalized.source || `cit-${index}`;
                       return (
-                        <Box key={key} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box
+                          key={key}
+                          sx={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 0.5,
+                            maxWidth: '100%',
+                            minWidth: 0,
+                          }}
+                        >
                           <Chip
                             size="small"
                             variant="outlined"
                             clickable
+                            title={label}
                             onClick={() => setActiveCitation(normalized)}
                             label={label}
                             sx={{
                               borderColor: 'divider',
                               fontSize: '0.75rem',
                               height: 26,
+                              maxWidth: { xs: 'calc(100% - 22px)', sm: 380 },
+                              '& .MuiChip-label': {
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              },
                             }}
                           />
                           {safeHref && (
@@ -1197,19 +1212,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             >
               <MenuItem value="auto">Lang: Auto</MenuItem>
               <MenuItem value="en">Lang: English</MenuItem>
-              <MenuItem value="zh-CN">Lang: 中文</MenuItem>
-            </Select>
-            <Select
-              size="small"
-              value={preferences.format}
-              onChange={(e) => updatePreference('format', e.target.value)}
-              aria-label="Preferred format"
-              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
-            >
-              <MenuItem value="auto">Format: Auto</MenuItem>
-              <MenuItem value="bullets">Format: Bullets</MenuItem>
-              <MenuItem value="table">Format: Table</MenuItem>
-              <MenuItem value="steps">Format: Steps</MenuItem>
+              <MenuItem value="zh-CN">Lang: Chinese</MenuItem>
             </Select>
           </Box>
           <TextField

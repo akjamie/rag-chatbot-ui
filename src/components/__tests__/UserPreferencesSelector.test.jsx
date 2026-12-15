@@ -9,25 +9,23 @@ describe('Structured User Preferences Selector (AC1)', () => {
     localStorage.clear();
   });
 
-  it('AC1: renders Style, Language, Format selectors, persists to localStorage, and forwards preferences to streamChatQuery', () => {
+  it('AC1: renders Style and Language selectors (without Format), persists to localStorage, and forwards preferences to streamChatQuery', () => {
     const streamSpy = vi.spyOn(api, 'streamChatQuery').mockResolvedValue({});
 
     render(<ChatArea selectedChat={null} user={{ id: 'u1', name: 'Tester' }} onNewSession={vi.fn()} />);
 
     expect(screen.getByTestId('user-preferences-bar')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Preferred format')).toBeNull();
 
     // Change style -> concise via MUI Select
     fireEvent.mouseDown(screen.getByLabelText('Response style').querySelector('[role="combobox"]') || screen.getByText('Style: Auto'));
     fireEvent.click(screen.getByRole('option', { name: 'Style: Concise' }));
 
     fireEvent.mouseDown(screen.getByText('Lang: Auto'));
-    fireEvent.click(screen.getByRole('option', { name: 'Lang: 中文' }));
-
-    fireEvent.mouseDown(screen.getByText('Format: Auto'));
-    fireEvent.click(screen.getByRole('option', { name: 'Format: Table' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Lang: Chinese' }));
 
     const saved = JSON.parse(localStorage.getItem('rag_user_preferences'));
-    expect(saved).toEqual({ style: 'concise', language: 'zh-CN', format: 'table' });
+    expect(saved).toEqual({ style: 'concise', language: 'zh-CN' });
 
     const input = screen.getByPlaceholderText(/Type your message here/i);
     fireEvent.change(input, { target: { value: 'Summarize Qdrant setup' } });
@@ -35,6 +33,6 @@ describe('Structured User Preferences Selector (AC1)', () => {
 
     expect(streamSpy).toHaveBeenCalledTimes(1);
     const optionsArg = streamSpy.mock.calls[0][4];
-    expect(optionsArg.preferences).toEqual({ style: 'concise', language: 'zh-CN', format: 'table' });
+    expect(optionsArg.preferences).toEqual({ style: 'concise', language: 'zh-CN' });
   });
 });
