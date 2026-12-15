@@ -85,14 +85,46 @@ function EvidenceDrawer({ open, citation, onClose }) {
           <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
               <DescriptionOutlinedIcon fontSize="small" color="primary" />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
-                {title}
-              </Typography>
+              {safeHref ? (
+                <Link
+                  href={safeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  underline="hover"
+                  variant="subtitle1"
+                  sx={{ fontWeight: 600, wordBreak: 'break-word' }}
+                >
+                  {title}
+                </Link>
+              ) : (
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                  {title}
+                </Typography>
+              )}
             </Box>
             <IconButton size="small" aria-label="Close evidence drawer" onClick={onClose}>
               <CloseIcon fontSize="small" />
             </IconButton>
           </Box>
+
+          {safeHref && (
+            <Link
+              href={safeHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="evidence-source-url"
+              sx={{
+                mt: 0.75,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.5,
+                fontSize: '0.78rem',
+                wordBreak: 'break-all',
+              }}
+            >
+              {safeHref} <OpenInNewIcon sx={{ fontSize: 13, flexShrink: 0 }} />
+            </Link>
+          )}
 
           {headingPath && (
             <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: 'block' }}>

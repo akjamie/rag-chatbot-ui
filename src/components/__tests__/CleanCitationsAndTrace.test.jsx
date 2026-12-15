@@ -76,11 +76,14 @@ describe('Clean Citations, ExecutionPathPill, and EvidenceDrawer', () => {
         onClose={vi.fn()}
         citation={{
           marker: 1,
-          title: 'rag_architecture.pdf',
-          url: 'https://example.com/doc.pdf',
+          title: 'Tavily Web Result',
+          source: 'https://example.com/doc.pdf',
+          source_type: 'web',
         }}
       />
     );
+    const urlLink = screen.getByTestId('evidence-source-url');
+    expect(urlLink.getAttribute('href')).toBe('https://example.com/doc.pdf');
     const link = screen.getByRole('link', { name: /open original source/i });
     expect(link.getAttribute('href')).toBe('https://example.com/doc.pdf');
   });
