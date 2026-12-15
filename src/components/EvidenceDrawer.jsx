@@ -1,17 +1,70 @@
-import { Box, Chip, Divider, Drawer, IconButton, Link, Stack, Typography } from '@mui/material';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Box,
+  Chip,
+  Divider,
+  Drawer,
+  IconButton,
+  Link,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import { resolveCitationHref } from '../utils/citations';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import CheckIcon from '@mui/icons-material/Check';
+import DOMPurify from 'dompurify';
+import RichMessageContent from './RichMessageContent';
+import { detectSourceFormat, resolveCitationHref } from '../utils/citations';
+
+const SANITIZE_CONFIG = {
+  USE_PROFILES: { html: true },
+  FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form'],
+  FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus'],
+};
 
 function EvidenceDrawer({ open, citation, onClose }) {
   const safeHref = resolveCitationHref(citation);
   const title = citation?.title || citation?.source || 'Source Evidence';
-  const headingPath = citation?.heading_path;
+  const headingPath = Array.isArray(citation?.heading_path)
+    ? citation.heading_path.filter(Boolean).join(' > ')
+    : citation?.heading_path;
   const pageNo = citation?.page_no;
-  const snippet = citation?.snippet || citation?.page_content;
+  const snippet = citation?.snippet || citation?.page_content || '';
   const lastValidated = citation?.last_validated;
   const sensitivity = citation?.sensitivity;
+  const sourceType = citation?.source_type;
+
+  const detected = useMemo(() => detectSourceFormat(snippet, citation), [snippet, citation]);
+  const [viewMode, setViewMode] = useState('rendered');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setViewMode('rendered');
+    setCopied(false);
+  }, [citation]);
+
+  const sanitizedHtml = useMemo(() => {
+    if (detected.format !== 'html') return '';
+    return DOMPurify.sanitize(snippet, SANITIZE_CONFIG);
+  }, [detected.format, snippet]);
+
+  const handleCopy = async () => {
+    if (!snippet) return;
+    try {
+      await navigator.clipboard?.writeText(snippet);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard errors in restricted contexts
+    }
+  };
+
+  const supportsToggle = detected.format !== 'text' && Boolean(snippet);
 
   return (
     <Drawer
@@ -20,7 +73,7 @@ function EvidenceDrawer({ open, citation, onClose }) {
       onClose={onClose}
       PaperProps={{
         sx: {
-          width: { xs: '100%', sm: 360 },
+          width: { xs: '100%', sm: 480, md: 540 },
           p: 2.5,
           borderLeft: '1px solid',
           borderColor: 'divider',
@@ -51,6 +104,16 @@ function EvidenceDrawer({ open, citation, onClose }) {
             {citation.marker && (
               <Chip size="small" label={`Source [${citation.marker}]`} variant="outlined" />
             )}
+            <Chip
+              size="small"
+              label={detected.label}
+              color={detected.format === 'text' ? 'default' : 'primary'}
+              variant="outlined"
+              data-testid="evidence-format-badge"
+            />
+            {sourceType && (
+              <Chip size="small" label={sourceType} variant="outlined" />
+            )}
             {pageNo !== undefined && pageNo !== null && (
               <Chip size="small" label={`Page ${pageNo}`} variant="outlined" />
             )}
@@ -64,10 +127,39 @@ function EvidenceDrawer({ open, citation, onClose }) {
 
           <Divider sx={{ my: 2 }} />
 
-          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, mb: 1 }}>
-            Evidence Snippet
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1, gap: 1 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+              Evidence Snippet
+            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              {supportsToggle && (
+                <ToggleButtonGroup
+                  size="small"
+                  exclusive
+                  value={viewMode}
+                  onChange={(_e, next) => {
+                    if (next) setViewMode(next);
+                  }}
+                  aria-label="Evidence view mode"
+                  data-testid="evidence-view-toggle"
+                  sx={{ '& .MuiToggleButton-root': { py: 0.25, px: 1, fontSize: '0.7rem', textTransform: 'none' } }}
+                >
+                  <ToggleButton value="rendered">Rendered</ToggleButton>
+                  <ToggleButton value="raw">Raw</ToggleButton>
+                </ToggleButtonGroup>
+              )}
+              {snippet && (
+                <Tooltip title={copied ? 'Copied' : 'Copy snippet'}>
+                  <IconButton size="small" aria-label="Copy evidence snippet" onClick={handleCopy}>
+                    {copied ? <CheckIcon fontSize="inherit" color="success" /> : <ContentCopyIcon fontSize="inherit" />}
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+          </Box>
+
           <Box
+            data-testid="evidence-snippet-body"
             sx={{
               p: 1.75,
               borderRadius: 1.5,
@@ -79,9 +171,70 @@ function EvidenceDrawer({ open, citation, onClose }) {
               overflowY: 'auto',
             }}
           >
-            <Typography variant="body2" sx={{ lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
-              {snippet || 'No snippet preview available for this source.'}
-            </Typography>
+            {!snippet ? (
+              <Typography variant="body2" color="text.secondary">
+                No snippet preview available for this source.
+              </Typography>
+            ) : viewMode === 'raw' ? (
+              <Box
+                component="pre"
+                sx={{
+                  m: 0,
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                  fontSize: '0.8rem',
+                  lineHeight: 1.6,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {snippet}
+              </Box>
+            ) : detected.format === 'html' ? (
+              <Box
+                data-testid="evidence-html-rendered"
+                dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                sx={{
+                  fontSize: '0.875rem',
+                  lineHeight: 1.65,
+                  wordBreak: 'break-word',
+                  '& h1, & h2, & h3, & h4': { mt: 1.25, mb: 0.75, fontWeight: 600, lineHeight: 1.3 },
+                  '& h1': { fontSize: '1.15rem' },
+                  '& h2': { fontSize: '1.05rem' },
+                  '& h3': { fontSize: '0.95rem' },
+                  '& p': { mt: 0, mb: 1 },
+                  '& ul, & ol': { pl: 2.5, my: 0.75 },
+                  '& table': { width: '100%', borderCollapse: 'collapse', my: 1, fontSize: '0.8rem' },
+                  '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1, py: 0.5, textAlign: 'left' },
+                  '& th': { bgcolor: 'action.hover', fontWeight: 600 },
+                  '& pre': { p: 1.25, borderRadius: 1, bgcolor: 'action.hover', overflowX: 'auto', fontSize: '0.8rem' },
+                  '& code': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '0.82em' },
+                  '& a': { color: 'primary.main' },
+                }}
+              />
+            ) : detected.format === 'markdown' ? (
+              <Box data-testid="evidence-markdown-rendered">
+                <RichMessageContent content={snippet} />
+              </Box>
+            ) : detected.format === 'json' ? (
+              <Box
+                component="pre"
+                data-testid="evidence-json-rendered"
+                sx={{
+                  m: 0,
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                  fontSize: '0.8rem',
+                  lineHeight: 1.55,
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {detected.pretty}
+              </Box>
+            ) : (
+              <Typography variant="body2" sx={{ lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+                {snippet}
+              </Typography>
+            )}
           </Box>
 
           {safeHref && (

@@ -146,4 +146,62 @@ describe('Clean Citations, ExecutionPathPill, and EvidenceDrawer', () => {
       expect(screen.getByText('SSE final payload preserves trace and refusal.')).toBeTruthy();
     });
   });
+
+  it('AC4: EvidenceDrawer dynamically renders HTML (sanitized), Markdown, and JSON with Rendered/Raw toggle', () => {
+    const { rerender } = render(
+      <EvidenceDrawer
+        open={true}
+        onClose={vi.fn()}
+        citation={{
+          marker: 1,
+          title: 'confluence_page.html',
+          source_type: 'confluence',
+          snippet:
+            '<h2>Architecture</h2><p>Uses <strong>BGE-M3</strong></p><script>window.__xss=1</script><img src="x" onerror="alert(1)" />',
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('evidence-format-badge').textContent).toBe('HTML');
+    const htmlBox = screen.getByTestId('evidence-html-rendered');
+    expect(htmlBox.innerHTML).toContain('<h2>Architecture</h2>');
+    expect(htmlBox.innerHTML).toContain('<strong>BGE-M3</strong>');
+    expect(htmlBox.innerHTML).not.toContain('<script>');
+    expect(htmlBox.innerHTML).not.toContain('onerror');
+
+    // Toggle to Raw view
+    fireEvent.click(screen.getByRole('button', { name: 'Raw' }));
+    expect(screen.getByTestId('evidence-snippet-body').textContent).toContain('<h2>Architecture</h2>');
+
+    // Switch to Markdown citation -> resets to Rendered and renders Markdown
+    rerender(
+      <EvidenceDrawer
+        open={true}
+        onClose={vi.fn()}
+        citation={{
+          marker: 2,
+          title: 'notes.md',
+          snippet: '# Heading One\n\nUses **BAAI/bge-m3** and `rag_docs_bge_m3`.',
+        }}
+      />
+    );
+    expect(screen.getByTestId('evidence-format-badge').textContent).toBe('Markdown');
+    expect(screen.getByTestId('evidence-markdown-rendered')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Heading One' })).toBeTruthy();
+
+    // Switch to JSON citation
+    rerender(
+      <EvidenceDrawer
+        open={true}
+        onClose={vi.fn()}
+        citation={{
+          marker: 3,
+          title: 'config.json',
+          snippet: '{"model":"qwen3.8-flash","top_k":5}',
+        }}
+      />
+    );
+    expect(screen.getByTestId('evidence-format-badge').textContent).toBe('JSON');
+    expect(screen.getByTestId('evidence-json-rendered').textContent).toContain('"model": "qwen3.8-flash"');
+  });
 });
