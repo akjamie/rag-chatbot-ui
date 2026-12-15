@@ -1,0 +1,75 @@
+# ASdlc Latest Risk Assessment Snapshot
+# Generated at: 2026-12-15T03:18:39.601Z
+# Change: structured-user-preferences-selector-cha (seq: 3)
+
+schema_version: 1
+change_id: structured-user-preferences-selector-cha
+seq: 3
+prev_hash: e135995e45846bc3d7225959a3eee4c7c6f3e2433755af8a4a5548f23f4a2440
+timestamp: 2026-12-15T03:18:39.601Z
+actor:
+  type: system
+  id: asdlc
+stage: impl
+role: primary
+compared_to: null
+status: ready
+verdict: escalated
+defaulted_cause: null
+change_type: chore
+source:
+  base_sha: origin/main
+  head_sha: HEAD
+  harness_rules_version: 2026.10.0
+  engine_version: 1.9.0
+  task_ref: null
+  models: []
+risk:
+  level: L2
+  confidence: high
+vectors:
+  v1_intent:
+    level: L1
+    confidence: high
+    evaluator_mode: heuristic_seed
+    evidence: []
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: false
+  v2_security:
+    level: L1
+    confidence: high
+    evidence: []
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: true
+  v3_topology:
+    level: L2
+    confidence: high
+    evidence:
+      - id: V3_GRAPHIFY_GOD_NODE
+        kind: topology_centrality
+        signal: hard
+        summary: "Touches Graphify AST architectural hub: src/services/api.js (44
+          inbound refs)"
+        source: src/services/api.js
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: false
+governance:
+  workflow_mode: spec-first
+  spec_approval: human
+  implementation_review: ai+human
+  auto_approval: disabled
+  mode: auto
+reason_codes:
+  - ESCALATED_IN_IMPL
+  - HARD_RULE_HIT
+observations: []
+transition:
+  from_level: L1
+  to_level: L2
+  direction: up
+  triggers:
+    - Level escalated from L1 to L2
+hash: 2104cff1d50d1a5d309aa5811d4a5b7ba945b17ff765c1fab611e6e6fd973584

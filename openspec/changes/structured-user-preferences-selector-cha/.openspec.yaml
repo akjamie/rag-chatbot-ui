@@ -1,0 +1,11 @@
+schema: agentic-repo-change
+created: 2026-12-15
+requirement: "add structured user preferences selector to chat composer"
+grillMode: "none"
+changeType: "feature"
+workflowMode: "spec-first"
+governanceMode: "auto"
+level: "L2"
+levelReason: "bounded local module change"
+status: ready_for_impl
+escalatedInImpl: "true"

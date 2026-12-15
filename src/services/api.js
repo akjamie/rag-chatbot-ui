@@ -289,6 +289,9 @@ export const streamChatQuery = async (
   if (options?.debug !== undefined) {
     bodyPayload.debug = Boolean(options.debug);
   }
+  if (options?.preferences && typeof options.preferences === 'object') {
+    bodyPayload.preferences = options.preferences;
+  }
 
   const baseUrl = (CHAT_API_HOST || '').replace(/\/$/, '');
   const response = await fetch(`${baseUrl}/chat/stream`, {

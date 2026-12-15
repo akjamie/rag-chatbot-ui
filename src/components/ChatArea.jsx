@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, IconButton, Link, Paper, Snackbar, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Select, Snackbar, TextField, Tooltip, Typography } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
@@ -46,6 +46,30 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const [streamStage, setStreamStage] = useState('');
   const [debugMode, setDebugMode] = useState(getInitialDebugMode);
   const [activeCitation, setActiveCitation] = useState(null);
+  const [preferences, setPreferences] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('rag_user_preferences') || '{}');
+      return {
+        style: saved.style || 'auto',
+        language: saved.language || 'auto',
+        format: saved.format || 'auto',
+      };
+    } catch {
+      return { style: 'auto', language: 'auto', format: 'auto' };
+    }
+  });
+
+  const updatePreference = (key, value) => {
+    setPreferences((prev) => {
+      const next = { ...prev, [key]: value };
+      try {
+        localStorage.setItem('rag_user_preferences', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     return subscribeDebugMode(setDebugMode);
@@ -374,7 +398,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           },
         },
         controller.signal,
-        { debug: debugMode }
+        { debug: debugMode, preferences }
       );
 
       if (streamError) {
@@ -1145,6 +1169,49 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         }}
       >
         <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
+          <Box
+            data-testid="user-preferences-bar"
+            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 0.75, px: 0.5 }}
+          >
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.72rem' }}>
+              Preferences:
+            </Typography>
+            <Select
+              size="small"
+              value={preferences.style}
+              onChange={(e) => updatePreference('style', e.target.value)}
+              aria-label="Response style"
+              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
+            >
+              <MenuItem value="auto">Style: Auto</MenuItem>
+              <MenuItem value="concise">Style: Concise</MenuItem>
+              <MenuItem value="detailed">Style: Detailed</MenuItem>
+              <MenuItem value="executive">Style: Executive</MenuItem>
+            </Select>
+            <Select
+              size="small"
+              value={preferences.language}
+              onChange={(e) => updatePreference('language', e.target.value)}
+              aria-label="Output language"
+              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
+            >
+              <MenuItem value="auto">Lang: Auto</MenuItem>
+              <MenuItem value="en">Lang: English</MenuItem>
+              <MenuItem value="zh-CN">Lang: 中文</MenuItem>
+            </Select>
+            <Select
+              size="small"
+              value={preferences.format}
+              onChange={(e) => updatePreference('format', e.target.value)}
+              aria-label="Preferred format"
+              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
+            >
+              <MenuItem value="auto">Format: Auto</MenuItem>
+              <MenuItem value="bullets">Format: Bullets</MenuItem>
+              <MenuItem value="table">Format: Table</MenuItem>
+              <MenuItem value="steps">Format: Steps</MenuItem>
+            </Select>
+          </Box>
           <TextField
             fullWidth
             multiline
