@@ -4,8 +4,7 @@ import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import RichMessageContent from './RichMessageContent';
 import { getChatHistory, streamChatQuery, updateMessageLike } from '../services/api';
 import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
@@ -504,7 +503,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     }
   };
 
-  const renderResponse = (message) => {
+  const renderResponse = (message, isLastStreaming = false) => {
     const hasLiveTrace = debugMode && Array.isArray(message.trace_steps) && message.trace_steps.length > 0;
     if (!message.response && !message.error && !hasLiveTrace) return null;
 
@@ -556,7 +555,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             }}
           >
             {debugMode && message.trace_steps?.length > 0 && (
-              <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} />
+              <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} isStreaming={isLastStreaming} />
             )}
             {isError ? (
               <StreamErrorCard
@@ -670,9 +669,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     </Typography>
                   </Alert>
                 ) : (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                    {message.response}
-                  </ReactMarkdown>
+                  <RichMessageContent content={message.response} isStreaming={isLastStreaming} />
                 )}
 
                 {message.citations?.length > 0 && (
@@ -794,7 +791,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (input.trim()) {
+    if (!isLoading && input.trim()) {
       handleSend();
     }
   };
@@ -817,7 +814,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();  // Prevent default to avoid new line
-      if (input.trim()) {
+      if (!isLoading && input.trim()) {
         handleSend();
       }
     }
@@ -1043,7 +1040,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
 
             {/* AI Response, Live Trace, or Early Stop */}
             {(message.response || message.error || (debugMode && message.trace_steps?.length > 0))
-              ? renderResponse(message)
+              ? renderResponse(message, isLoading && index === messages.length - 1)
               : message.stopped && (
                   <Box sx={{ ml: '44px', mb: 2 }}>
                     <Alert
@@ -1229,7 +1226,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             color="text.secondary"
             sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontSize: '0.7rem' }}
           >
-            Enter to send · Shift+Enter for new line
+            {isLoading ? 'Generating response… Stop or wait to send' : 'Enter to send · Shift+Enter for new line'}
           </Typography>
         </Box>
       </Box>

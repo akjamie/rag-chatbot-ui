@@ -1,0 +1,92 @@
+# ASdlc Latest Risk Assessment Snapshot
+# Generated at: 2026-12-15T03:07:19.716Z
+# Change: auto-collapse-trace-final-freeze-submit (seq: 3)
+
+schema_version: 1
+change_id: auto-collapse-trace-final-freeze-submit
+seq: 3
+prev_hash: b01efe3c393a174a3ae6942452acf3c37231612fdd29be8445ddd0650920d998
+timestamp: 2026-12-15T03:07:19.716Z
+actor:
+  type: system
+  id: asdlc
+stage: impl
+role: primary
+compared_to: null
+status: ready
+verdict: escalated
+defaulted_cause: null
+change_type: chore
+source:
+  base_sha: origin/main
+  head_sha: HEAD
+  harness_rules_version: 2026.10.0
+  engine_version: 1.9.0
+  task_ref: null
+  models: []
+risk:
+  level: L2
+  confidence: high
+vectors:
+  v1_intent:
+    level: L1
+    confidence: high
+    evaluator_mode: heuristic_seed
+    evidence: []
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: false
+  v2_security:
+    level: L1
+    confidence: high
+    evidence: []
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: true
+  v3_topology:
+    level: L2
+    confidence: high
+    evidence:
+      - id: V3_HARD_SUPPLY_CHAIN
+        kind: rule_hit
+        rule_id: HARD_SUPPLY_CHAIN
+        signal: hard
+        summary: Touches dependency manifests, lockfiles, containers, or infra code
+          (package.json)
+        source: package.json
+      - id: V3_GRAPHIFY_GOD_NODE
+        kind: topology_centrality
+        signal: hard
+        summary: "Touches Graphify AST architectural hub: package.json (69 inbound
+          refs)"
+        source: package.json
+      - id: V3_SEM_PACKAGE_JSON
+        kind: static_semantics
+        signal: hard
+        summary: Node.js package.json dependency or script manifest
+        source: package.json
+      - id: V3_SEM_PACKAGE_JSON
+        kind: static_semantics
+        signal: hard
+        summary: Node.js package.json dependency or script manifest
+        source: package.json
+    unresolved: []
+    mandatory_human_review: false
+    no_signal: false
+governance:
+  workflow_mode: spec-first
+  spec_approval: human
+  implementation_review: ai+human
+  auto_approval: disabled
+  mode: auto
+reason_codes:
+  - ESCALATED_IN_IMPL
+  - HARD_RULE_HIT
+observations: []
+transition:
+  from_level: L1
+  to_level: L2
+  direction: up
+  triggers:
+    - Level escalated from L1 to L2
+hash: c04a6b0d4a4bd3b6e7cf8b39940515d3816a165e3591fd54a8c4b24513453833

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Box, Button, Chip, Collapse, Drawer, IconButton, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CloseIcon from '@mui/icons-material/Close';
@@ -236,18 +236,27 @@ function getNodeVisual(step) {
   };
 }
 
-function ExecutionTracePanel({ traceSteps = [], debugMode = false }) {
+function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming = false }) {
   const hasError = traceSteps.some((s) => s?.phase === 'error' || s?.node === 'error');
-  const [expanded, setExpanded] = useState(hasError);
+  const [expanded, setExpanded] = useState(hasError || isStreaming);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showRawJson, setShowRawJson] = useState(false);
+  const wasStreamingRef = useRef(isStreaming);
 
   useEffect(() => {
     if (hasError) {
       setExpanded(true);
+      return;
     }
-  }, [hasError]);
+    if (isStreaming) {
+      setExpanded(true);
+      wasStreamingRef.current = true;
+    } else if (wasStreamingRef.current) {
+      setExpanded(false);
+      wasStreamingRef.current = false;
+    }
+  }, [hasError, isStreaming]);
 
   if (!debugMode || !Array.isArray(traceSteps) || traceSteps.length === 0) {
     return null;
