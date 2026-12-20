@@ -926,12 +926,11 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           variant="caption"
           sx={{
             color: 'text.secondary',
-            fontFamily: '"JetBrains Mono", monospace',
             fontSize: '0.72rem',
             display: { xs: 'none', sm: 'block' }
           }}
         >
-          Debug: {debugMode ? 'ON' : 'OFF'} · Grounded RAG
+          Grounded answers
         </Typography>
       </Box>
       <Box

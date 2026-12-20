@@ -78,6 +78,7 @@ function ChatPage({ user }) {
         }}>
           <ChatHistory 
             histories={chatHistories}
+            user={user}
             onSelectChat={(chat) => {
               setSelectedChat(chat);
               setCurrentSession(chat);

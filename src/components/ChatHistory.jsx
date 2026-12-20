@@ -18,8 +18,9 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import { deleteChatHistory } from '../services/api.js';
+import UserAvatar from './UserAvatar';
 
-function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSession, onNewChat }) {
+function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, currentSession, onNewChat }) {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, sessionId: null });
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
@@ -107,16 +108,30 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
         variant="newChat"
         startIcon={<AddIcon />}
         onClick={handleNewChat}
-        sx={{ m: 2 }}
+        sx={{ m: 2, mb: 1.5, borderRadius: '10px', textTransform: 'none', fontWeight: 600 }}
       >
-        New Chat
+        New chat
       </Button>
-      <List sx={{ overflow: 'auto', flexGrow: 1 }}>
+      <Typography
+        variant="caption"
+        sx={{
+          px: 2.25,
+          pb: 0.75,
+          fontSize: '0.68rem',
+          fontWeight: 700,
+          letterSpacing: '0.06em',
+          color: 'text.secondary',
+          textTransform: 'uppercase',
+        }}
+      >
+        Recent chats
+      </Typography>
+      <List sx={{ overflow: 'auto', flexGrow: 1, pt: 0 }}>
         {histories.length === 0 ? (
           <ListItem>
             <ListItemText 
               primary="No chat history"
-              primaryTypographyProps={{ color: 'text.secondary' }}
+              primaryTypographyProps={{ color: 'text.secondary', fontSize: '0.84rem' }}
             />
           </ListItem>
         ) : (
@@ -134,8 +149,9 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
                 width: 'auto',
                 '&.Mui-selected': {
                   bgcolor: theme => theme.palette.mode === 'dark' 
-                    ? 'rgba(59, 130, 246, 0.16)'
-                    : 'rgba(37, 99, 235, 0.08)',
+                    ? 'rgba(20, 184, 166, 0.16)'
+                    : 'rgba(14, 124, 102, 0.09)',
+                  color: 'primary.main',
                 },
                 '&:hover': {
                   bgcolor: theme => theme.palette.mode === 'dark'
@@ -180,6 +196,29 @@ function ChatHistory({ histories = [], onSelectChat, onDeleteHistory, currentSes
           ))
         )}
       </List>
+
+      <Box
+        sx={{
+          px: 2,
+          py: 1.5,
+          borderTop: '1px solid',
+          borderColor: 'divider',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.25,
+          flexShrink: 0,
+        }}
+      >
+        <UserAvatar name={user?.name || 'Team user'} sx={{ width: 30, height: 30, fontSize: '0.75rem' }} />
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.82rem', lineHeight: 1.25 }}>
+            {user?.name || 'Team user'}
+          </Typography>
+          <Typography variant="caption" noWrap sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'block' }}>
+            Knowledge workspace
+          </Typography>
+        </Box>
+      </Box>
 
       {/* Confirmation Dialog */}
       <Dialog
