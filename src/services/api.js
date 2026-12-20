@@ -273,10 +273,18 @@ export const streamChatQuery = async (
 ) => {
   const token = localStorage.getItem('token');
   const user = getCurrentUser();
+  const reqId =
+    headers['X-Request-Id'] ||
+    (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? `req_${crypto.randomUUID()}`
+      : `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const idemKey = headers['Idempotency-Key'] || reqId;
   const reqHeaders = {
     'Content-Type': 'application/json',
     Accept: 'text/event-stream',
     ...headers,
+    'X-Request-Id': reqId,
+    'Idempotency-Key': idemKey,
   };
   if (token) {
     reqHeaders.Authorization = `Bearer ${token}`;
