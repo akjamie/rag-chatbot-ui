@@ -132,7 +132,8 @@ describe('Modernized Streaming Status, Error Card & Execution Trace (AC1-AC5)', 
     rerender(<ExecutionTracePanel traceSteps={steps} debugMode={true} />);
     const panel = screen.getByTestId('execution-trace-panel');
     expect(panel).toBeInTheDocument();
-    expect(screen.getAllByText(/gemini-4-hydrogen/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/gemini-4-hydrogen/)).toBeNull();
+    expect(screen.getByText(/· 2 steps · document_retriever/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('execution-trace-toggle'));
     expect(screen.getByTestId('trace-node-flow')).toBeInTheDocument();
