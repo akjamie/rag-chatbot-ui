@@ -389,17 +389,18 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
         </Box>
       </Box>
 
-      {/* Vertical Circle Timeline */}
+      {/* Flat Step List (matching clean design mockup) */}
       <Collapse in={expanded} timeout="auto" unmountOnExit>
         <Box
           data-testid="trace-node-flow"
           sx={{
             borderTop: '1px solid',
             borderColor: 'divider',
-            px: 1.75,
-            py: 1.5,
+            px: 0.75,
+            py: 0.5,
             display: 'flex',
             flexDirection: 'column',
+            gap: 0.25,
           }}
         >
           {traceSteps.map((step, idx) => {
@@ -415,143 +416,112 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
             return (
               <Box
                 key={`${step?.node || 'step'}-${idx}`}
-                sx={{ display: 'flex', alignItems: 'stretch', gap: 1.25 }}
+                component="button"
+                type="button"
+                data-testid={`trace-node-circle-${idx}`}
+                aria-pressed={isSelected}
+                aria-label={`Step ${idx + 1}: ${vis.label}`}
+                onClick={() => handleSelectNode(idx)}
+                sx={{
+                  width: '100%',
+                  px: 1.25,
+                  py: 0.65,
+                  borderRadius: '8px',
+                  border: '1px solid',
+                  borderColor: isSelected
+                    ? (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.35)' : 'rgba(14, 124, 102, 0.25)'
+                    : 'transparent',
+                  bgcolor: isSelected
+                    ? (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.14)' : 'rgba(14, 124, 102, 0.08)'
+                    : 'transparent',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1.25,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'background-color 140ms ease, border-color 140ms ease',
+                  '&:hover': {
+                    bgcolor: (theme) =>
+                      isSelected
+                        ? theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.18)' : 'rgba(14, 124, 102, 0.11)'
+                        : theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.035)',
+                  },
+                  '&:focus-visible': {
+                    outline: '2px solid',
+                    outlineColor: 'primary.main',
+                    outlineOffset: -1,
+                  },
+                }}
               >
-                {/* Left Vertical Rail + Circle Node */}
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    width: 34,
-                    flexShrink: 0,
-                  }}
-                >
+                <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Box
-                    component="button"
-                    type="button"
-                    data-testid={`trace-node-circle-${idx}`}
-                    aria-pressed={isSelected}
-                    aria-label={`Step ${idx + 1}: ${vis.label}`}
-                    onClick={() => handleSelectNode(idx)}
                     sx={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: '50%',
-                      border: '2px solid',
-                      borderColor: vis.color,
-                      bgcolor: isSelected ? vis.color : vis.bg,
-                      color: isSelected ? '#ffffff' : vis.color,
+                      width: 20,
+                      height: 20,
+                      borderRadius: '6px',
+                      bgcolor: vis.bg,
+                      color: vis.color,
                       display: 'grid',
                       placeItems: 'center',
-                      cursor: 'pointer',
                       flexShrink: 0,
-                      transition: 'all 150ms ease',
-                      boxShadow: isSelected ? `0 0 0 4px ${vis.ring}` : 'none',
-                      '&:hover': {
-                        transform: 'scale(1.06)',
-                        boxShadow: `0 0 0 4px ${vis.ring}`,
-                      },
-                      '&:focus-visible': {
-                        outline: '2px solid',
-                        outlineColor: 'primary.main',
-                        outlineOffset: 2,
-                      },
                     }}
                   >
-                    <StepIcon sx={{ fontSize: 16 }} />
+                    <StepIcon sx={{ fontSize: 13 }} />
                   </Box>
-                  {idx < traceSteps.length - 1 && (
-                    <Box
+                  <Typography
+                    variant="caption"
+                    sx={{ fontWeight: 600, fontFamily: MONO_FONT, fontSize: '0.74rem', color: 'text.primary', flexShrink: 0 }}
+                  >
+                    {vis.label}
+                  </Typography>
+                  {step?.phase && (
+                    <Typography
+                      variant="caption"
                       sx={{
-                        width: 2,
-                        flexGrow: 1,
-                        minHeight: 16,
-                        bgcolor: 'divider',
-                        my: 0.35,
-                        borderRadius: 1,
+                        fontFamily: MONO_FONT,
+                        fontSize: '0.7rem',
+                        color: 'text.disabled',
+                        flexShrink: 0,
                       }}
-                    />
+                    >
+                      {step.phase}
+                    </Typography>
+                  )}
+                  {summary && (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontFamily: MONO_FONT,
+                        fontSize: '0.7rem',
+                        fontWeight: isSelected ? 600 : 400,
+                        color: isSelected ? 'primary.main' : 'text.secondary',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: 280,
+                      }}
+                    >
+                      {summary}
+                    </Typography>
                   )}
                 </Box>
 
-                {/* Clickable Row Card */}
-                <Box
-                  component="button"
-                  type="button"
-                  onClick={() => handleSelectNode(idx)}
-                  sx={{
-                    flexGrow: 1,
-                    minWidth: 0,
-                    mb: idx < traceSteps.length - 1 ? 1 : 0,
-                    px: 1.25,
-                    py: 0.75,
-                    borderRadius: '10px',
-                    border: '1px solid',
-                    borderColor: isSelected ? vis.color : 'divider',
-                    bgcolor: (theme) =>
-                      isSelected
-                        ? vis.bg
-                        : theme.palette.mode === 'dark'
-                        ? 'rgba(30, 41, 59, 0.35)'
-                        : '#F8FAFC',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    transition: 'all 150ms ease',
-                    '&:hover': {
-                      borderColor: vis.color,
-                    },
-                  }}
-                >
-                  <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 700, fontFamily: MONO_FONT }}>
-                      {vis.label}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, flexShrink: 0 }}>
+                  {duration && (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontFamily: MONO_FONT,
+                        fontSize: '0.7rem',
+                        color: isSelected ? 'primary.main' : 'text.secondary',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {duration}
                     </Typography>
-                    {step?.phase && (
-                      <Chip
-                        size="small"
-                        label={step.phase}
-                        sx={{ height: 18, fontSize: '0.67rem', fontFamily: MONO_FONT }}
-                      />
-                    )}
-                    {summary && (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{
-                          fontFamily: MONO_FONT,
-                          fontSize: '0.7rem',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          maxWidth: 260,
-                        }}
-                      >
-                        {summary}
-                      </Typography>
-                    )}
-                  </Box>
-
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                    {duration && (
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          fontFamily: MONO_FONT,
-                          fontSize: '0.7rem',
-                          color: 'text.secondary',
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {duration}
-                      </Typography>
-                    )}
-                    <ChevronRightIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  </Box>
+                  )}
+                  <ChevronRightIcon sx={{ fontSize: 15, color: isSelected ? 'primary.main' : 'text.disabled' }} />
                 </Box>
               </Box>
             );
