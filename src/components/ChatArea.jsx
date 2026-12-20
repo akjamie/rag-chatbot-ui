@@ -558,17 +558,15 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         }}>
           <Avatar
             sx={{
-              bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.14)' : '#EFF6FF',
+              bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.14)' : 'rgba(14, 124, 102, 0.09)',
               color: isError ? 'error.main' : 'primary.main',
-              width: 32,
-              height: 32,
-              border: '1px solid',
-              borderColor: 'divider',
+              width: 30,
+              height: 30,
               flexShrink: 0,
               mt: 0.25
             }}
           >
-            <AutoAwesomeOutlinedIcon sx={{ fontSize: 17 }} />
+            <AutoAwesomeOutlinedIcon sx={{ fontSize: 16 }} />
           </Avatar>
           {isError ? (
             <Box sx={{ flex: 1, minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -582,17 +580,13 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               />
             </Box>
           ) : (
-            <Paper
-              elevation={0}
+            <Box
               sx={{
-                p: 2.25,
+                pt: 0.25,
+                pb: 0.5,
                 flex: 1,
                 minWidth: 0,
                 maxWidth: '100%',
-                bgcolor: 'background.paper',
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: '16px'
               }}
             >
               {debugMode && message.trace_steps?.length > 0 && (
@@ -743,16 +737,29 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                         >
                           <Chip
                             size="small"
-                            variant="outlined"
                             clickable
                             title={label}
                             onClick={() => setActiveCitation(normalized)}
                             label={label}
                             sx={{
-                              borderColor: 'divider',
+                              border: '1px solid transparent',
+                              bgcolor: (theme) =>
+                                theme.palette.mode === 'dark'
+                                  ? 'rgba(255, 255, 255, 0.06)'
+                                  : 'rgba(15, 23, 42, 0.045)',
+                              color: 'text.primary',
                               fontSize: '0.75rem',
                               height: 26,
-                              maxWidth: { xs: 'calc(100% - 22px)', sm: 380 },
+                              borderRadius: '8px',
+                              maxWidth: { xs: 'calc(100% - 22px)', sm: 360 },
+                              transition: 'all 140ms ease',
+                              '&:hover': {
+                                bgcolor: (theme) =>
+                                  theme.palette.mode === 'dark'
+                                    ? 'rgba(20, 184, 166, 0.16)'
+                                    : 'rgba(14, 124, 102, 0.09)',
+                                borderColor: 'primary.main',
+                              },
                               '& .MuiChip-label': {
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -827,7 +834,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </IconButton>
                 </Box>
               </Box>
-            </Paper>
+            </Box>
           )}
         </Box>
       </Box>
@@ -1059,17 +1066,17 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 <Paper
                   elevation={0}
                   sx={{
-                    px: 2.25,
-                    py: 1.35,
+                    px: 2,
+                    py: 1.15,
                     bgcolor: theme => theme.palette.mode === 'dark'
-                      ? 'rgba(37, 99, 235, 0.22)'
-                      : '#EFF6FF',
+                      ? 'rgba(20, 184, 166, 0.14)'
+                      : '#EEF6F4',
                     border: '1px solid',
                     borderColor: theme => theme.palette.mode === 'dark'
-                      ? 'rgba(59, 130, 246, 0.32)'
-                      : '#DBEAFE',
+                      ? 'rgba(20, 184, 166, 0.28)'
+                      : '#D5E9E3',
                     color: 'text.primary',
-                    borderRadius: '18px 18px 4px 18px'
+                    borderRadius: '16px 16px 4px 16px'
                   }}
                 >
                   <Typography variant="body1" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
@@ -1111,9 +1118,10 @@ function ChatArea({ selectedChat, onNewSession, user }) {
             {message.suggested_questions?.length > 0 && (
               <Box sx={{
                 display: 'flex',
-                gap: 1,
+                gap: 0.75,
                 flexWrap: 'wrap',
-                ml: '44px',
+                ml: '42px',
+                mt: 0.5,
                 mb: 2.5,
               }}>
                 {message.suggested_questions.slice(0, 3).map((question, idx) => (
@@ -1123,26 +1131,24 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     size="small"
                     onClick={() => handleSuggestedQuestion(question)}
                     sx={{
-                      borderRadius: 999,
-                      borderColor: theme => theme.palette.mode === 'dark'
-                        ? 'rgba(255, 255, 255, 0.08)'
-                        : 'rgba(0, 0, 0, 0.08)',
+                      borderRadius: '10px',
+                      borderColor: 'divider',
                       color: 'text.secondary',
-                      bgcolor: theme => theme.palette.mode === 'dark'
-                        ? 'rgba(255, 255, 255, 0.02)'
-                        : 'rgba(0, 0, 0, 0.01)',
+                      bgcolor: 'transparent',
                       '&:hover': {
+                        color: 'primary.main',
                         bgcolor: theme => theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.05)'
-                          : 'rgba(0, 0, 0, 0.03)',
+                          ? 'rgba(20, 184, 166, 0.1)'
+                          : 'rgba(14, 124, 102, 0.05)',
                         borderColor: 'primary.main'
                       },
                       textTransform: 'none',
-                      fontSize: '0.8125rem',
-                      py: 0.25,
-                      px: 1,
-                      minHeight: '24px',
-                      lineHeight: 1.2
+                      fontSize: '0.78rem',
+                      fontWeight: 500,
+                      py: 0.45,
+                      px: 1.25,
+                      minHeight: '28px',
+                      lineHeight: 1.3
                     }}
                   >
                     {question}

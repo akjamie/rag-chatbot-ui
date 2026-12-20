@@ -269,6 +269,10 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
   );
   const models = [...new Set(traceSteps.map((s) => s?.model).filter(Boolean))];
   const tools = [...new Set(traceSteps.map((s) => s?.tool).filter(Boolean))];
+  const formattedDuration =
+    totalDurationMs >= 1000
+      ? `${(totalDurationMs / 1000).toFixed(1)}s`
+      : `${Math.round(totalDurationMs)} ms`;
 
   const activeStep = selectedIndex !== null ? traceSteps[selectedIndex] : null;
   const activeInputText = formatPayload(activeStep?.input);
@@ -284,21 +288,22 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
     <Box
       data-testid="execution-trace-panel"
       sx={{
-        mb: 1.5,
+        mb: 1.75,
         width: '100%',
         minWidth: 0,
         maxWidth: '100%',
-        borderRadius: '14px',
+        borderRadius: '10px',
         border: '1px solid',
         borderColor: (theme) =>
           hasError
             ? theme.palette.mode === 'dark'
-              ? 'rgba(248, 113, 113, 0.4)'
+              ? 'rgba(248, 113, 113, 0.35)'
               : '#FECACA'
             : theme.palette.mode === 'dark'
-            ? 'rgba(148, 163, 184, 0.18)'
-            : '#E2E8F0',
-        bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#0F172A' : '#FFFFFF'),
+            ? 'rgba(148, 163, 184, 0.16)'
+            : 'rgba(15, 23, 42, 0.08)',
+        bgcolor: (theme) =>
+          theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.02)',
         overflow: 'hidden',
       }}
     >
@@ -314,19 +319,20 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 1,
+          flexWrap: 'nowrap',
+          gap: 1.5,
           px: 1.5,
-          py: 1.1,
+          py: 0.75,
           border: 0,
           background: 'transparent',
           cursor: 'pointer',
           textAlign: 'left',
-          color: 'text.primary',
-          transition: 'background-color 150ms ease',
+          color: 'text.secondary',
+          transition: 'background-color 150ms ease, color 150ms ease',
           '&:hover': {
+            color: 'text.primary',
             bgcolor: (theme) =>
-              theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+              theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.03)',
           },
           '&:focus-visible': {
             outline: '2px solid',
@@ -335,80 +341,46 @@ function ExecutionTracePanel({ traceSteps = [], debugMode = false, isStreaming =
           },
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-          <TerminalIcon sx={{ fontSize: 16, color: hasError ? 'error.main' : 'primary.main' }} />
-          <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: '0.02em' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.9, minWidth: 0, overflow: 'hidden' }}>
+          <TerminalIcon sx={{ fontSize: 15, flexShrink: 0, color: hasError ? 'error.main' : 'primary.main' }} />
+          <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.primary', flexShrink: 0 }}>
             Execution Trace
           </Typography>
-
-          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4, mx: 0.25 }}>
-            {traceSteps.map((step, i) => {
-              const vis = getNodeVisual(step);
-              return (
-                <Box key={`dot-${i}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.4 }}>
-                  <Box
-                    sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      bgcolor: vis.color,
-                      boxShadow: `0 0 0 2px ${vis.bg}`,
-                    }}
-                  />
-                  {i < traceSteps.length - 1 && (
-                    <Box sx={{ width: 6, height: 1.5, bgcolor: 'divider', borderRadius: 1 }} />
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
-
-          <Chip
-            size="small"
-            label={`${traceSteps.length} step${traceSteps.length === 1 ? '' : 's'}`}
-            sx={{ height: 20, fontSize: '0.7rem', fontFamily: MONO_FONT }}
-          />
-          {models.map((m) => (
-            <Chip
-              key={m}
-              size="small"
-              color="primary"
-              variant="outlined"
-              label={m}
-              sx={{ height: 20, fontSize: '0.7rem', fontFamily: MONO_FONT }}
-            />
-          ))}
-          {tools.map((t) => (
-            <Chip
-              key={t}
-              size="small"
-              variant="outlined"
-              label={t}
-              sx={{ height: 20, fontSize: '0.7rem', fontFamily: MONO_FONT }}
-            />
-          ))}
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontSize: '0.7rem',
+              color: 'text.secondary',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {`· ${traceSteps.length} step${traceSteps.length === 1 ? '' : 's'}${tools.length ? ` · ${tools.join(', ')}` : ''}`}
+          </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
           {totalDurationMs > 0 && (
             <Box
               sx={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 0.4,
+                gap: 0.35,
                 color: 'text.secondary',
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              <ScheduleIcon sx={{ fontSize: 13 }} />
-              <Typography variant="caption" sx={{ fontFamily: MONO_FONT, fontSize: '0.72rem' }}>
-                {Math.round(totalDurationMs)} ms
+              <ScheduleIcon sx={{ fontSize: 12.5 }} />
+              <Typography variant="caption" sx={{ fontFamily: MONO_FONT, fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+                {formattedDuration}
               </Typography>
             </Box>
           )}
           <ExpandMoreIcon
             sx={{
-              fontSize: 18,
+              fontSize: 16,
               color: 'text.secondary',
               transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
               transition: 'transform 180ms ease',
