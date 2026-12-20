@@ -305,10 +305,21 @@ export const streamChatQuery = async (
     if (response.status === 401) {
       localStorage.removeItem('token');
     }
+    let detail = '';
+    try {
+      const payload = await response.json();
+      detail = payload?.error_message || payload?.detail || payload?.message || '';
+    } catch {
+      // Ignore non-JSON error body
+    }
     const err = new Error(
       response.status === 401
         ? 'Session expired. Please sign in again.'
-        : `Stream request failed with status ${response.status}`
+        : detail && typeof detail === 'string'
+          ? detail
+          : response.status >= 500
+            ? 'Service temporarily unavailable. Please ensure the backend and database are running, then retry.'
+            : `Request failed (HTTP ${response.status})`
     );
     err.status = response.status;
     throw err;

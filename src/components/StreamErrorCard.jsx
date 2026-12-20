@@ -11,35 +11,39 @@ function StreamErrorCard({ message, stage, onRetry }) {
         flexDirection: { xs: 'column', sm: 'row' },
         alignItems: { xs: 'flex-start', sm: 'center' },
         justifyContent: 'space-between',
-        gap: 1.5,
-        px: 2,
-        py: 1.5,
-        borderRadius: '12px',
+        gap: 2,
+        px: 2.25,
+        py: 1.75,
+        borderRadius: '14px',
         border: '1px solid',
         borderColor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(248, 113, 113, 0.35)' : '#FECACA',
+          theme.palette.mode === 'dark' ? 'rgba(248, 113, 113, 0.28)' : 'rgba(220, 38, 38, 0.18)',
         bgcolor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(127, 29, 29, 0.22)' : '#FEF2F2',
+          theme.palette.mode === 'dark' ? 'rgba(127, 29, 29, 0.16)' : '#FEF8F8',
+        borderLeft: '3px solid',
+        borderLeftColor: (theme) => (theme.palette.mode === 'dark' ? '#F87171' : '#DC2626'),
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, minWidth: 0 }}>
         <ErrorOutlineIcon
           sx={{
-            fontSize: 20,
-            mt: 0.2,
+            fontSize: 19,
+            mt: 0.25,
+            flexShrink: 0,
             color: (theme) => (theme.palette.mode === 'dark' ? '#FCA5A5' : '#DC2626'),
           }}
         />
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.25 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Typography
               variant="body2"
               sx={{
-                fontWeight: 500,
-                color: (theme) => (theme.palette.mode === 'dark' ? '#FECACA' : '#991B1B'),
+                fontWeight: 600,
+                color: (theme) => (theme.palette.mode === 'dark' ? '#FEE2E2' : '#7F1D1D'),
+                wordBreak: 'break-word',
               }}
             >
-              {message || 'An error occurred while streaming the response.'}
+              {message || 'Something went wrong while generating a response.'}
             </Typography>
             {stage && (
               <Chip
@@ -47,7 +51,7 @@ function StreamErrorCard({ message, stage, onRetry }) {
                 label={`Stage: ${stage}`}
                 sx={{
                   height: 20,
-                  fontSize: '0.7rem',
+                  fontSize: '0.68rem',
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                   bgcolor: (theme) =>
                     theme.palette.mode === 'dark' ? 'rgba(248, 113, 113, 0.16)' : 'rgba(220, 38, 38, 0.08)',
@@ -64,24 +68,24 @@ function StreamErrorCard({ message, stage, onRetry }) {
           size="small"
           variant="outlined"
           onClick={onRetry}
-          startIcon={<RefreshIcon fontSize="small" />}
+          startIcon={<RefreshIcon sx={{ fontSize: 16 }} />}
           sx={{
             flexShrink: 0,
             borderRadius: '8px',
+            px: 1.5,
+            py: 0.5,
             textTransform: 'none',
             fontWeight: 500,
+            fontSize: '0.8rem',
+            bgcolor: 'background.paper',
             borderColor: (theme) =>
-              theme.palette.mode === 'dark' ? 'rgba(248, 113, 113, 0.45)' : '#FCA5A5',
-            color: (theme) => (theme.palette.mode === 'dark' ? '#FCA5A5' : '#DC2626'),
+              theme.palette.mode === 'dark' ? 'rgba(248, 113, 113, 0.35)' : 'rgba(220, 38, 38, 0.25)',
+            color: (theme) => (theme.palette.mode === 'dark' ? '#FCA5A5' : '#B91C1C'),
             transition: 'all 150ms ease',
             '&:hover': {
               borderColor: '#DC2626',
               bgcolor: '#DC2626',
               color: '#FFFFFF',
-            },
-            '&:focus-visible': {
-              outline: '2px solid #DC2626',
-              outlineOffset: 2,
             },
           }}
         >

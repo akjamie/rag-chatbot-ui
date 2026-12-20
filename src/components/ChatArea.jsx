@@ -261,9 +261,23 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     const isRetry = Boolean(retryMessage && originalRequestId);
     const tempRequestId = isRetry ? originalRequestId : `temp_${Date.now()}`;
 
-    // For new chat (no session), clear existing messages
-    if (!currentSession?.session_id) {
-      setMessages([{
+    // For new chat (no session), append or retry in place so failed turns are preserved
+    if (!currentSession?.session_id && isRetry) {
+      setMessages(prev => prev.map(msg =>
+        msg.request_id === originalRequestId && msg.error
+          ? {
+            ...msg,
+            response: null,
+            httpStatus: null,
+            error: false,
+            errorStage: null,
+            trace_steps: [],
+            request_id: tempRequestId
+          }
+          : msg
+      ));
+    } else if (!currentSession?.session_id) {
+      setMessages(prev => [...prev, {
         user_input: userMessage,
         response: null,
         request_id: tempRequestId,
@@ -544,49 +558,46 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         }}>
           <Avatar
             sx={{
-              bgcolor: isError
-                ? 'error.main'
-                : theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.16)' : '#EFF6FF',
-              color: isError
-                ? '#fff'
-                : 'primary.main',
+              bgcolor: theme => theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.14)' : '#EFF6FF',
+              color: isError ? 'error.main' : 'primary.main',
               width: 32,
               height: 32,
               border: '1px solid',
-              borderColor: isError ? 'error.main' : 'divider',
+              borderColor: 'divider',
               flexShrink: 0,
               mt: 0.25
             }}
           >
-            {isError ? '!' : <AutoAwesomeOutlinedIcon sx={{ fontSize: 17 }} />}
+            <AutoAwesomeOutlinedIcon sx={{ fontSize: 17 }} />
           </Avatar>
-          <Paper
-            elevation={0}
-            sx={{
-              p: 2.25,
-              flex: 1,
-              minWidth: 0,
-              maxWidth: '100%',
-              bgcolor: isError
-                ? theme => theme.palette.mode === 'dark'
-                  ? 'rgba(239, 68, 68, 0.08)'
-                  : 'rgba(239, 68, 68, 0.04)'
-                : 'background.paper',
-              border: '1px solid',
-              borderColor: isError ? 'error.light' : 'divider',
-              borderRadius: '16px'
-            }}
-          >
-            {debugMode && message.trace_steps?.length > 0 && (
-              <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} isStreaming={isLastStreaming} />
-            )}
-            {isError ? (
+          {isError ? (
+            <Box sx={{ flex: 1, minWidth: 0, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {debugMode && message.trace_steps?.length > 0 && (
+                <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} isStreaming={isLastStreaming} />
+              )}
               <StreamErrorCard
                 message={message.response}
                 stage={message.errorStage || streamStage}
                 onRetry={() => handleSend(message.user_input, message.request_id)}
               />
-            ) : (
+            </Box>
+          ) : (
+            <Paper
+              elevation={0}
+              sx={{
+                p: 2.25,
+                flex: 1,
+                minWidth: 0,
+                maxWidth: '100%',
+                bgcolor: 'background.paper',
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: '16px'
+              }}
+            >
+              {debugMode && message.trace_steps?.length > 0 && (
+                <ExecutionTracePanel traceSteps={message.trace_steps} debugMode={debugMode} isStreaming={isLastStreaming} />
+              )}
               <Box
                 sx={{
                   lineHeight: 1.7,
@@ -816,8 +827,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </IconButton>
                 </Box>
               </Box>
-            )}
-          </Paper>
+            </Paper>
+          )}
         </Box>
       </Box>
     );
