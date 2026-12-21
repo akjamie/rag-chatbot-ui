@@ -15,7 +15,9 @@ import {
   Alert,
   Typography,
   Menu,
-  MenuItem
+  MenuItem,
+  Divider,
+  Chip
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
@@ -244,8 +246,37 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
         anchorEl={userMenuAnchor}
         open={Boolean(userMenuAnchor)}
         onClose={() => setUserMenuAnchor(null)}
+        PaperProps={{ sx: { minWidth: 230, borderRadius: '10px', mt: -0.5 } }}
       >
-        <MenuItem onClick={handleLogout}>Sign out</MenuItem>
+        <Box sx={{ px: 2, py: 1.5 }}>
+          <Typography variant="body2" fontWeight={700} noWrap>
+            {user?.name || 'Team user'}
+          </Typography>
+          {user?.email && (
+            <Typography variant="caption" color="text.secondary" display="block" noWrap>
+              {user.email}
+            </Typography>
+          )}
+          <Box sx={{ display: 'flex', gap: 0.75, mt: 1 }}>
+            <Chip
+              size="small"
+              label={user?.role === 'admin' ? 'Admin' : 'Member'}
+              color={user?.role === 'admin' ? 'primary' : 'default'}
+              variant="outlined"
+              sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600 }}
+            />
+            <Chip
+              size="small"
+              label={user?.auth_mode === 'oidc' ? 'OIDC' : 'Demo'}
+              variant="outlined"
+              sx={{ height: 20, fontSize: '0.68rem' }}
+            />
+          </Box>
+        </Box>
+        <Divider />
+        <MenuItem onClick={handleLogout} sx={{ py: 1, fontSize: '0.85rem' }}>
+          Sign out
+        </MenuItem>
       </Menu>
 
       {/* Confirmation Dialog */}

@@ -119,7 +119,7 @@ function LoginPage() {
           </Box>
           <Chip
             size="small"
-            label={authCfg.oidc_enabled ? 'SSO' : 'Demo'}
+            label={authCfg.oidc_enabled ? 'OIDC' : 'Demo'}
             color="primary"
             variant="outlined"
           />
@@ -135,7 +135,7 @@ function LoginPage() {
             size="large"
             onClick={handleOidcLogin}
           >
-            Sign in with SSO
+            Sign in with OIDC
           </Button>
         ) : (
           <>
