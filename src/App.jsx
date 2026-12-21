@@ -6,7 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
 import { getAuthConfig } from './services/api';
-import { getStoredAccessToken, clearOidcSession } from './services/oidcAuth';
+import { getStoredAccessToken, clearAuthTokens } from './services/oidcAuth';
 
 function App() {
   const [user, setUser] = useState(null);
@@ -21,17 +21,17 @@ function App() {
         try {
           parsed = JSON.parse(storedUser);
         } catch {
-          clearOidcSession();
+          clearAuthTokens();
         }
       }
       if (parsed?.auth_mode === 'oidc' && !getStoredAccessToken()) {
-        clearOidcSession();
+        clearAuthTokens();
         parsed = null;
       }
       try {
         const cfg = await getAuthConfig();
         if (cfg?.oidc_enabled && (!parsed || parsed.auth_mode !== 'oidc' || !getStoredAccessToken())) {
-          clearOidcSession();
+          clearAuthTokens();
           parsed = null;
         }
       } catch {
