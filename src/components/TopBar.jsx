@@ -54,7 +54,7 @@ function TopBar() {
           <GridViewRoundedIcon sx={{ fontSize: 18 }} />
         </Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, fontSize: '0.96rem', letterSpacing: '-0.01em' }}>
-          Knowledge Chat
+          AI Chat
         </Typography>
       </Box>
 

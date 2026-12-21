@@ -111,15 +111,15 @@ function LoginPage() {
           </Box>
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-              Knowledge Studio
+              AI Chat
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Knowledge Chat · RAG Workspace
+              Assistant · AI Workspace
             </Typography>
           </Box>
           <Chip
             size="small"
-            label={authCfg.oidc_enabled ? 'OIDC SSO' : 'POC Demo'}
+            label={authCfg.oidc_enabled ? 'SSO' : 'Demo'}
             color="primary"
             variant="outlined"
           />
@@ -135,7 +135,7 @@ function LoginPage() {
             size="large"
             onClick={handleOidcLogin}
           >
-            Continue with SSO (OIDC)
+            Sign in with SSO
           </Button>
         ) : (
           <>
@@ -158,11 +158,11 @@ function LoginPage() {
                 onChange={(_, val) => val && setRole(val)}
               >
                 <ToggleButton value="admin">Admin</ToggleButton>
-                <ToggleButton value="member">Workspace member</ToggleButton>
+                <ToggleButton value="member">Member (Read-only)</ToggleButton>
               </ToggleButtonGroup>
             </Box>
             <Button type="submit" variant="contained" fullWidth size="large">
-              Enter Knowledge Chat
+              Enter AI Chat
             </Button>
           </>
         )}

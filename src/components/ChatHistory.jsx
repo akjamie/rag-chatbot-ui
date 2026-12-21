@@ -13,16 +13,26 @@ import {
   Tooltip,
   Snackbar,
   Alert,
-  Typography
+  Typography,
+  Menu,
+  MenuItem
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import { deleteChatHistory } from '../services/api.js';
+import { clearOidcSession } from '../services/oidcAuth.js';
 import UserAvatar from './UserAvatar';
 
 function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, currentSession, onNewChat }) {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, sessionId: null });
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
+  const [userMenuAnchor, setUserMenuAnchor] = useState(null);
+
+  const handleLogout = () => {
+    setUserMenuAnchor(null);
+    clearOidcSession();
+    window.location.href = '/login';
+  };
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -198,6 +208,15 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
       </List>
 
       <Box
+        onClick={(e) => setUserMenuAnchor(e.currentTarget)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setUserMenuAnchor(e.currentTarget);
+          }
+        }}
         sx={{
           px: 2,
           py: 1.5,
@@ -207,6 +226,8 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
           alignItems: 'center',
           gap: 1.25,
           flexShrink: 0,
+          cursor: 'pointer',
+          '&:hover': { bgcolor: 'action.hover' },
         }}
       >
         <UserAvatar name={user?.name || 'Team user'} sx={{ width: 30, height: 30, fontSize: '0.75rem' }} />
@@ -215,10 +236,17 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
             {user?.name || 'Team user'}
           </Typography>
           <Typography variant="caption" noWrap sx={{ color: 'text.secondary', fontSize: '0.7rem', display: 'block' }}>
-            Knowledge workspace
+            {user?.role === 'admin' ? 'Admin' : 'Workspace member'}
           </Typography>
         </Box>
       </Box>
+      <Menu
+        anchorEl={userMenuAnchor}
+        open={Boolean(userMenuAnchor)}
+        onClose={() => setUserMenuAnchor(null)}
+      >
+        <MenuItem onClick={handleLogout}>Sign out</MenuItem>
+      </Menu>
 
       {/* Confirmation Dialog */}
       <Dialog

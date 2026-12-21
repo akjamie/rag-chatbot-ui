@@ -916,7 +916,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
       >
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-            Knowledge chat
+            AI Chat
           </Typography>
           <Typography variant="caption" color="text.secondary">
             Grounded in your knowledge base
