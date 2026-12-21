@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getStoredAccessToken } from './oidcAuth';
+import { ensureFreshAccessToken, refreshOidcToken } from './oidcAuth';
 
 // Get API URLs from environment variables
 const CHAT_API_HOST = import.meta.env.VITE_CHAT_API_URL;
@@ -35,8 +35,8 @@ const docLogApi = axios.create({
 });
 
 // Add request interceptor
-chatApi.interceptors.request.use((config) => {
-  const token = getStoredAccessToken();
+chatApi.interceptors.request.use(async (config) => {
+  const token = await ensureFreshAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -55,8 +55,8 @@ export const getAuthConfig = async () => {
   return response.data;
 };
 
-docLogApi.interceptors.request.use((config) => {
-  const token = getStoredAccessToken();
+docLogApi.interceptors.request.use(async (config) => {
+  const token = await ensureFreshAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -86,6 +86,18 @@ chatApi.interceptors.response.use((response) => {
   response.customHeaders = customHeaders;
   
   return response;
+}, async (error) => {
+  const original = error?.config;
+  if (error?.response?.status === 401 && original && !original._oidcRetried) {
+    original._oidcRetried = true;
+    const newToken = await refreshOidcToken();
+    if (newToken) {
+      original.headers = original.headers || {};
+      original.headers.Authorization = `Bearer ${newToken}`;
+      return chatApi(original);
+    }
+  }
+  return Promise.reject(error);
 });
 docLogApi.interceptors.response.use((response) => {
   // Extract custom headers from response
@@ -272,7 +284,7 @@ export const streamChatQuery = async (
   signal = undefined,
   options = {}
 ) => {
-  const token = getStoredAccessToken();
+  const token = await ensureFreshAccessToken();
   const user = getCurrentUser();
   const reqId =
     headers['X-Request-Id'] ||
