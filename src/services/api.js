@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getStoredAccessToken } from './oidcAuth';
 
 // Get API URLs from environment variables
 const CHAT_API_HOST = import.meta.env.VITE_CHAT_API_URL;
@@ -35,7 +36,7 @@ const docLogApi = axios.create({
 
 // Add request interceptor
 chatApi.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getStoredAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -55,7 +56,7 @@ export const getAuthConfig = async () => {
 };
 
 docLogApi.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getStoredAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -271,7 +272,7 @@ export const streamChatQuery = async (
   signal = undefined,
   options = {}
 ) => {
-  const token = localStorage.getItem('token');
+  const token = getStoredAccessToken();
   const user = getCurrentUser();
   const reqId =
     headers['X-Request-Id'] ||
