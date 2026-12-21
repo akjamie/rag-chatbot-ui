@@ -16,6 +16,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import UserAvatar from './UserAvatar';
+import { clearOidcSession } from '../services/oidcAuth';
 
 const KB_UI_URL = import.meta.env.VITE_KB_UI_URL || 'http://127.0.0.1:5174';
 
@@ -31,7 +32,7 @@ function StudioSidebar({ user }) {
 
   const handleLogout = () => {
     setAnchorEl(null);
-    localStorage.removeItem('user');
+    clearOidcSession();
     window.location.reload();
   };
 
