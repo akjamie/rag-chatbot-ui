@@ -11,6 +11,7 @@ function ChatPage({ user }) {
   const [selectedChat, setSelectedChat] = useState(null);
   const [currentSession, setCurrentSession] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [chatResetKey, setChatResetKey] = useState(0);
 
   const loadChatHistories = async () => {
     try {
@@ -29,6 +30,8 @@ function ChatPage({ user }) {
   const handleNewChat = () => {
     setSelectedChat(null);
     setCurrentSession(null);
+    // Force ChatArea remount even when selectedChat was already null (new session)
+    setChatResetKey((prev) => prev + 1);
   };
 
   const handleSessionCreated = (sessionId) => {
@@ -129,6 +132,7 @@ function ChatPage({ user }) {
         }}
       >
         <ChatArea 
+          key={chatResetKey}
           selectedChat={selectedChat}
           user={user}
           onNewSession={handleSessionCreated}
