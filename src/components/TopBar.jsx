@@ -1,28 +1,14 @@
-import { useState, useEffect } from 'react';
-import { Typography, IconButton, Box, Tooltip, Chip, Button } from '@mui/material';
+import { Typography, IconButton, Box, Tooltip, Button } from '@mui/material';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
-import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTheme } from '../contexts/ThemeContext';
-import { getInitialDebugMode, setStoredDebugMode, subscribeDebugMode } from '../utils/debugMode';
 
 const KB_UI_URL = import.meta.env.VITE_KB_UI_URL || 'http://127.0.0.1:5174';
 
 function TopBar() {
   const { isDarkMode, toggleTheme } = useTheme();
-  const [debugMode, setDebugMode] = useState(getInitialDebugMode);
-
-  useEffect(() => {
-    return subscribeDebugMode(setDebugMode);
-  }, []);
-
-  const handleToggleDebugMode = () => {
-    const next = !debugMode;
-    setDebugMode(next);
-    setStoredDebugMode(next);
-  };
 
   return (
     <Box
@@ -59,31 +45,6 @@ function TopBar() {
       </Box>
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Tooltip title={debugMode ? 'Debug Trace Mode: ON' : 'Debug Trace Mode: OFF'}>
-          <Chip
-            size="small"
-            icon={<BugReportOutlinedIcon sx={{ fontSize: 15 }} />}
-            label={debugMode ? 'Debug on' : 'Debug off'}
-            color={debugMode ? 'primary' : 'default'}
-            variant="outlined"
-            onClick={handleToggleDebugMode}
-            data-testid="debug-mode-toggle"
-            sx={{
-              fontWeight: 600,
-              fontSize: '0.76rem',
-              cursor: 'pointer',
-              borderRadius: '8px',
-              height: 28,
-              bgcolor: debugMode
-                ? (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.14)' : 'rgba(14, 124, 102, 0.08)'
-                : 'transparent',
-              borderColor: debugMode
-                ? (theme) => theme.palette.mode === 'dark' ? 'rgba(20, 184, 166, 0.35)' : 'rgba(14, 124, 102, 0.25)'
-                : 'divider',
-            }}
-          />
-        </Tooltip>
-
         <Button
           component="a"
           href={KB_UI_URL}

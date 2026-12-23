@@ -10,7 +10,7 @@ export function getInitialDebugMode() {
   } catch {
     // ignore storage errors in restricted contexts
   }
-  return Boolean(import.meta.env?.DEV);
+  return false;
 }
 
 export function setStoredDebugMode(enabled) {

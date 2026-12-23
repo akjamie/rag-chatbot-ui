@@ -2,13 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Paper,
-  TextField,
   Button,
   Typography,
   Alert,
   Chip,
-  ToggleButtonGroup,
-  ToggleButton
+  CircularProgress
 } from '@mui/material';
 import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
 import { getAuthConfig } from '../services/api';
@@ -17,17 +15,23 @@ import { completeOidcCallback, startOidcLogin } from '../services/oidcAuth';
 const CHAT_API_URL = import.meta.env.VITE_CHAT_API_URL || 'http://127.0.0.1:8000';
 
 function LoginPage() {
-  const [authCfg, setAuthCfg] = useState({ auth_mode: 'demo', oidc_enabled: false });
-  const [name, setName] = useState('Team user');
-  const [role, setRole] = useState('admin');
+  const [authCfg, setAuthCfg] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const callbackHandledRef = useRef(false);
 
-  useEffect(() => {
+  const loadAuthConfig = () => {
+    setLoading(true);
+    setError('');
     getAuthConfig()
       .then(async (cfg) => {
+        if (!cfg?.oidc_enabled) {
+          setError('OIDC authentication is not configured on the backend.');
+          setAuthCfg(null);
+          return;
+        }
         setAuthCfg(cfg);
-        if (cfg.oidc_enabled && window.location.search.includes('code=') && !callbackHandledRef.current) {
+        if (window.location.search.includes('code=') && !callbackHandledRef.current) {
           callbackHandledRef.current = true;
           try {
             const userObj = await completeOidcCallback(cfg, CHAT_API_URL, '/login');
@@ -39,29 +43,19 @@ function LoginPage() {
           }
         }
       })
-      .catch(() => setAuthCfg({ auth_mode: 'demo', oidc_enabled: false }));
-  }, []);
-
-  const handleDemoLogin = (e) => {
-    e.preventDefault();
-    const trimmed = name.trim() || 'Team user';
-    const userObj = {
-      id: trimmed.toLowerCase().replace(/\s+/g, '-'),
-      name: trimmed,
-      username: trimmed,
-      role,
-      auth_mode: 'demo'
-    };
-    try {
-      localStorage.removeItem('token');
-      localStorage.setItem('user', JSON.stringify(userObj));
-      window.location.href = '/';
-    } catch {
-      setError('Failed to save session.');
-    }
+      .catch(() => {
+        setError('Unable to reach authentication service. Please verify the backend and Keycloak are running.');
+        setAuthCfg(null);
+      })
+      .finally(() => setLoading(false));
   };
 
+  useEffect(() => {
+    loadAuthConfig();
+  }, []);
+
   const handleOidcLogin = async () => {
+    if (!authCfg) return;
     try {
       await startOidcLogin(authCfg, '/login');
     } catch (err) {
@@ -81,8 +75,6 @@ function LoginPage() {
       }}
     >
       <Paper
-        component="form"
-        onSubmit={handleDemoLogin}
         sx={{
           p: 4,
           width: '100%',
@@ -117,17 +109,16 @@ function LoginPage() {
               Assistant · AI Workspace
             </Typography>
           </Box>
-          <Chip
-            size="small"
-            label={authCfg.oidc_enabled ? 'OIDC' : 'Demo'}
-            color="primary"
-            variant="outlined"
-          />
+          <Chip size="small" label="OIDC SSO" color="primary" variant="outlined" />
         </Box>
 
         {error && <Alert severity="error">{error}</Alert>}
 
-        {authCfg.oidc_enabled ? (
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : authCfg?.oidc_enabled ? (
           <Button
             type="button"
             variant="contained"
@@ -135,36 +126,18 @@ function LoginPage() {
             size="large"
             onClick={handleOidcLogin}
           >
-            Sign in with OIDC
+            Sign in with SSO
           </Button>
         ) : (
-          <>
-            <TextField
-              label="Display name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              size="small"
-              fullWidth
-            />
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
-                Role
-              </Typography>
-              <ToggleButtonGroup
-                exclusive
-                fullWidth
-                size="small"
-                value={role}
-                onChange={(_, val) => val && setRole(val)}
-              >
-                <ToggleButton value="admin">Admin</ToggleButton>
-                <ToggleButton value="member">Member (Read-only)</ToggleButton>
-              </ToggleButtonGroup>
-            </Box>
-            <Button type="submit" variant="contained" fullWidth size="large">
-              Enter AI Chat
-            </Button>
-          </>
+          <Button
+            type="button"
+            variant="outlined"
+            fullWidth
+            size="large"
+            onClick={loadAuthConfig}
+          >
+            Retry connection
+          </Button>
         )}
       </Paper>
     </Box>

@@ -17,18 +17,36 @@ import {
   Menu,
   MenuItem,
   Divider,
-  Chip
+  Chip,
+  Switch
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
+import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { deleteChatHistory } from '../services/api.js';
 import { clearOidcSession } from '../services/oidcAuth.js';
+import { getInitialDebugMode, setStoredDebugMode, subscribeDebugMode } from '../utils/debugMode';
 import UserAvatar from './UserAvatar';
+
+const LANGFUSE_URL = import.meta.env.VITE_LANGFUSE_URL || 'http://localhost:3000';
 
 function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, currentSession, onNewChat }) {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, sessionId: null });
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
   const [userMenuAnchor, setUserMenuAnchor] = useState(null);
+  const [debugMode, setDebugMode] = useState(getInitialDebugMode);
+  const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    return subscribeDebugMode(setDebugMode);
+  }, []);
+
+  const handleToggleDebugMode = () => {
+    const next = !debugMode;
+    setDebugMode(next);
+    setStoredDebugMode(next);
+  };
 
   const handleLogout = () => {
     setUserMenuAnchor(null);
@@ -273,6 +291,33 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
             />
           </Box>
         </Box>
+        {isAdmin && <Divider />}
+        {isAdmin && (
+          <MenuItem
+            onClick={handleToggleDebugMode}
+            data-testid="debug-mode-toggle"
+            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, py: 0.75, fontSize: '0.85rem' }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <BugReportOutlinedIcon sx={{ fontSize: 17, color: debugMode ? 'primary.main' : 'text.secondary' }} />
+              <span>Developer Trace</span>
+            </Box>
+            <Switch size="small" checked={debugMode} tabIndex={-1} disableRipple />
+          </MenuItem>
+        )}
+        {isAdmin && (
+          <MenuItem
+            component="a"
+            href={LANGFUSE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setUserMenuAnchor(null)}
+            sx={{ py: 0.75, fontSize: '0.85rem', gap: 1 }}
+          >
+            <OpenInNewIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <span>Observability (Langfuse)</span>
+          </MenuItem>
+        )}
         <Divider />
         <MenuItem onClick={handleLogout} sx={{ py: 1, fontSize: '0.85rem' }}>
           Sign out
@@ -320,31 +365,31 @@ function ChatHistory({ histories = [], user, onSelectChat, onDeleteHistory, curr
         </DialogActions>
       </Dialog>
 
-      {/* Updated Toast Notification */}
-      <Snackbar 
-        open={toast.open} 
-        autoHideDuration={4000} 
+      {/* Viewport-anchored toast so narrow sidebar never clips it */}
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={4000}
         onClose={handleCloseToast}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         sx={{
-          position: 'absolute',
-          top: '24px !important',
+          position: 'fixed',
+          bottom: '24px !important',
           left: '50% !important',
           transform: 'translateX(-50%)',
           width: 'auto',
-          maxWidth: '80%',
-          zIndex: 1400
+          maxWidth: 'min(420px, calc(100vw - 32px))',
+          zIndex: 1500
         }}
       >
-        <Alert 
-          onClose={handleCloseToast} 
+        <Alert
+          onClose={handleCloseToast}
           severity={toast.severity}
           variant="filled"
           elevation={6}
           sx={{
             width: '100%',
-            minWidth: '300px',
             borderRadius: '8px',
+            whiteSpace: 'normal',
             boxShadow: theme => theme.palette.mode === 'dark'
               ? '0 4px 12px rgba(0, 0, 0, 0.5)'
               : '0 4px 12px rgba(0, 0, 0, 0.15)',

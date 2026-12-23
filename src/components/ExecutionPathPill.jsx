@@ -8,12 +8,13 @@ function ExecutionPathPill({ traceSummary, confidence }) {
   const [expanded, setExpanded] = useState(false);
 
   const hasConfidence = typeof confidence === 'number';
-  if (!traceSummary && (!hasConfidence || confidence === 0)) {
+  const nodes = Array.isArray(traceSummary?.nodes) ? traceSummary.nodes : [];
+  // Hide empty fallback "rag" pills when there is no engine/node path or confidence score to show.
+  if (nodes.length === 0 && !traceSummary?.engine && (!hasConfidence || confidence === 0)) {
     return null;
   }
 
   const engine = traceSummary?.engine || 'rag';
-  const nodes = Array.isArray(traceSummary?.nodes) ? traceSummary.nodes : [];
   const docCount = typeof traceSummary?.doc_count === 'number' ? traceSummary.doc_count : null;
 
   const parts = [engine];
