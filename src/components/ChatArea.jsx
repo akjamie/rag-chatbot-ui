@@ -674,10 +674,12 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   },
                 }}
               >
-                <ExecutionPathPill
-                  traceSummary={message.trace_summary || message.metadata?.trace_summary}
-                  confidence={message.confidence ?? message.metadata?.confidence}
-                />
+                {debugMode && (
+                  <ExecutionPathPill
+                    traceSummary={message.trace_summary || message.metadata?.trace_summary}
+                    confidence={message.confidence ?? message.metadata?.confidence}
+                  />
+                )}
 
                 {!message.response && hasLiveTrace && isLoading ? (
                   <Box sx={{ mt: 1 }}>
@@ -703,18 +705,31 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 {message.citations?.length > 0 && (
                   <Box
                     sx={{
-                      mt: 2,
-                      pt: 1.25,
-                      borderTop: '1px solid',
-                      borderColor: 'divider',
+                      mt: 2.5,
+                      px: 1.5,
+                      py: 1,
+                      borderRadius: '10px',
+                      bgcolor: (theme) =>
+                        theme.palette.mode === 'dark'
+                          ? 'rgba(255, 255, 255, 0.04)'
+                          : 'rgba(14, 124, 102, 0.045)',
                       display: 'flex',
                       flexWrap: 'wrap',
                       gap: 0.75,
                       alignItems: 'center',
                     }}
                   >
-                    <Typography variant="caption" color="text.secondary" sx={{ mr: 0.5, fontWeight: 500 }}>
-                      Sources:
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{
+                        mr: 0.25,
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {message.citations.length} {message.citations.length === 1 ? 'source' : 'sources'}
                     </Typography>
                     {message.citations.map((citation, index) => {
                       const isObj = citation && typeof citation === 'object';
@@ -730,9 +745,8 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                           sx={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: 0.5,
-                            maxWidth: '100%',
-                            minWidth: 0,
+                            gap: 0.35,
+                            flexShrink: 0,
                           }}
                         >
                           <Chip
@@ -742,25 +756,24 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                             onClick={() => setActiveCitation(normalized)}
                             label={label}
                             sx={{
-                              border: '1px solid transparent',
-                              bgcolor: (theme) =>
-                                theme.palette.mode === 'dark'
-                                  ? 'rgba(255, 255, 255, 0.06)'
-                                  : 'rgba(15, 23, 42, 0.045)',
+                              border: '1px solid',
+                              borderColor: 'divider',
+                              bgcolor: 'background.paper',
                               color: 'text.primary',
-                              fontSize: '0.75rem',
-                              height: 26,
-                              borderRadius: '8px',
-                              maxWidth: { xs: 'calc(100% - 22px)', sm: 360 },
+                              fontSize: '0.73rem',
+                              height: 24,
+                              borderRadius: '7px',
+                              maxWidth: 210,
                               transition: 'all 140ms ease',
                               '&:hover': {
                                 bgcolor: (theme) =>
                                   theme.palette.mode === 'dark'
                                     ? 'rgba(20, 184, 166, 0.16)'
-                                    : 'rgba(14, 124, 102, 0.09)',
+                                    : 'rgba(14, 124, 102, 0.08)',
                                 borderColor: 'primary.main',
                               },
                               '& .MuiChip-label': {
+                                px: 1,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
@@ -773,7 +786,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={label}
-                              sx={{ fontSize: '0.75rem', color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                              sx={{ fontSize: '0.72rem', color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
                             >
                               ↗
                             </Link>
@@ -790,7 +803,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </Typography>
                 )}
 
-                <Box sx={{ mt: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
+                <Box sx={{ mt: 1.5, display: 'flex', gap: 0.75, alignItems: 'center' }}>
                   <Tooltip title="Copy response">
                     <IconButton
                       size="small"
@@ -832,6 +845,31 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   >
                     <ThumbDownAltIcon fontSize="small" />
                   </IconButton>
+                  {(() => {
+                    const totalMs = Number(
+                      message?.trace_summary?.total_ms ??
+                      message?.metadata?.trace_summary?.total_ms ??
+                      0
+                    );
+                    if (!Number.isFinite(totalMs) || totalMs <= 0) return null;
+                    if (!debugMode && totalMs < 2000) return null;
+                    return (
+                      <Typography
+                        component="span"
+                        variant="caption"
+                        data-testid="message-duration"
+                        sx={{
+                          ml: 0.75,
+                          color: 'text.secondary',
+                          fontSize: '0.72rem',
+                          fontVariantNumeric: 'tabular-nums',
+                          userSelect: 'none',
+                        }}
+                      >
+                        {(totalMs / 1000).toFixed(1)}s
+                      </Typography>
+                    );
+                  })()}
                 </Box>
               </Box>
             </Box>
@@ -1113,44 +1151,60 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </Box>
                 )}
 
-            {/* Suggested Questions */}
+            {/* Suggested Questions (KEEP EXPLORING list pattern) */}
             {message.suggested_questions?.length > 0 && (
               <Box sx={{
                 display: 'flex',
-                gap: 0.75,
-                flexWrap: 'wrap',
+                flexDirection: 'column',
                 ml: '42px',
-                mt: 0.5,
-                mb: 2.5,
+                mt: 2.75,
+                mb: 3.5,
+                maxWidth: 680,
               }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: 'text.secondary',
+                    fontWeight: 600,
+                    fontSize: '0.67rem',
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    mb: 0.5,
+                  }}
+                >
+                  Keep exploring
+                </Typography>
                 {message.suggested_questions.slice(0, 3).map((question, idx) => (
                   <Button
                     key={idx}
-                    variant="outlined"
+                    variant="text"
                     size="small"
                     onClick={() => handleSuggestedQuestion(question)}
                     sx={{
-                      borderRadius: '10px',
+                      justifyContent: 'flex-start',
+                      textAlign: 'left',
+                      borderRadius: 0,
+                      borderBottom: '1px solid',
                       borderColor: 'divider',
-                      color: 'text.secondary',
+                      color: 'text.primary',
                       bgcolor: 'transparent',
+                      textTransform: 'none',
+                      fontSize: '0.82rem',
+                      fontWeight: 400,
+                      py: 0.75,
+                      px: 0.25,
+                      lineHeight: 1.35,
+                      gap: 0.75,
                       '&:hover': {
                         color: 'primary.main',
-                        bgcolor: theme => theme.palette.mode === 'dark'
-                          ? 'rgba(20, 184, 166, 0.1)'
-                          : 'rgba(14, 124, 102, 0.05)',
-                        borderColor: 'primary.main'
+                        bgcolor: 'transparent',
                       },
-                      textTransform: 'none',
-                      fontSize: '0.78rem',
-                      fontWeight: 500,
-                      py: 0.45,
-                      px: 1.25,
-                      minHeight: '28px',
-                      lineHeight: 1.3
                     }}
                   >
-                    {question}
+                    <Typography component="span" sx={{ color: 'text.secondary', fontSize: '0.78rem', flexShrink: 0 }}>
+                      ↗
+                    </Typography>
+                    <span>{question}</span>
                   </Button>
                 ))}
               </Box>

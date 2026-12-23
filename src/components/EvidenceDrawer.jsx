@@ -92,12 +92,12 @@ function EvidenceDrawer({ open, citation, onClose }) {
                   rel="noopener noreferrer"
                   underline="hover"
                   variant="subtitle1"
-                  sx={{ fontWeight: 600, wordBreak: 'break-word' }}
+                  sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.35, wordBreak: 'break-word' }}
                 >
                   {title}
                 </Link>
               ) : (
-                <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                <Typography variant="subtitle1" sx={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.35, wordBreak: 'break-word' }}>
                   {title}
                 </Typography>
               )}
@@ -118,7 +118,7 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 0.5,
-                fontSize: '0.78rem',
+                fontSize: '0.75rem',
                 wordBreak: 'break-all',
               }}
             >
@@ -127,12 +127,21 @@ function EvidenceDrawer({ open, citation, onClose }) {
           )}
 
           {headingPath && (
-            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: 'block' }}>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75, display: 'block', fontSize: '0.75rem' }}>
               {headingPath}
             </Typography>
           )}
 
-          <Stack direction="row" spacing={1} sx={{ mt: 1.5, flexWrap: 'wrap', gap: 0.75 }}>
+          <Stack
+            direction="row"
+            spacing={0}
+            sx={{
+              mt: 1.5,
+              flexWrap: 'wrap',
+              gap: 0.75,
+              '& .MuiChip-root': { fontSize: '0.73rem', height: 24 },
+            }}
+          >
             {citation.marker && (
               <Chip size="small" label={`Source [${citation.marker}]`} variant="outlined" />
             )}
@@ -160,7 +169,11 @@ function EvidenceDrawer({ open, citation, onClose }) {
           <Divider sx={{ my: 2 }} />
 
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1, gap: 1 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ fontSize: '0.68rem', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase' }}
+            >
               Evidence Snippet
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
@@ -213,8 +226,8 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 sx={{
                   m: 0,
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                  fontSize: '0.8rem',
-                  lineHeight: 1.6,
+                  fontSize: '0.82rem',
+                  lineHeight: 1.65,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                 }}
@@ -228,23 +241,27 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 sx={{
                   fontSize: '0.875rem',
                   lineHeight: 1.65,
+                  fontFamily: 'inherit',
                   wordBreak: 'break-word',
-                  '& h1, & h2, & h3, & h4': { mt: 1.25, mb: 0.75, fontWeight: 600, lineHeight: 1.3 },
-                  '& h1': { fontSize: '1.15rem' },
-                  '& h2': { fontSize: '1.05rem' },
-                  '& h3': { fontSize: '0.95rem' },
-                  '& p': { mt: 0, mb: 1 },
+                  '& h1, & h2, & h3, & h4': { mt: 1.5, mb: 0.75, fontWeight: 600, lineHeight: 1.35 },
+                  '& h1': { fontSize: '1.05rem' },
+                  '& h2': { fontSize: '0.975rem' },
+                  '& h3': { fontSize: '0.9rem' },
+                  '& p': { mt: 0, mb: 1.25 },
                   '& ul, & ol': { pl: 2.5, my: 0.75 },
-                  '& table': { width: '100%', borderCollapse: 'collapse', my: 1, fontSize: '0.8rem' },
-                  '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1, py: 0.5, textAlign: 'left' },
+                  '& table': { width: '100%', borderCollapse: 'collapse', my: 1.25, fontSize: '0.82rem' },
+                  '& th, & td': { border: '1px solid', borderColor: 'divider', px: 1, py: 0.6, textAlign: 'left' },
                   '& th': { bgcolor: 'action.hover', fontWeight: 600 },
-                  '& pre': { p: 1.25, borderRadius: 1, bgcolor: 'action.hover', overflowX: 'auto', fontSize: '0.8rem' },
-                  '& code': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '0.82em' },
+                  '& pre': { p: 1.25, borderRadius: 1, bgcolor: 'action.hover', overflowX: 'auto', fontSize: '0.82rem' },
+                  '& code': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '0.82rem' },
                   '& a': { color: 'primary.main' },
                 }}
               />
             ) : detected.format === 'markdown' ? (
-              <Box data-testid="evidence-markdown-rendered">
+              <Box
+                data-testid="evidence-markdown-rendered"
+                sx={{ fontSize: '0.875rem', lineHeight: 1.65, fontFamily: 'inherit' }}
+              >
                 <RichMessageContent content={snippet} />
               </Box>
             ) : detected.format === 'json' ? (
@@ -254,8 +271,8 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 sx={{
                   m: 0,
                   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                  fontSize: '0.8rem',
-                  lineHeight: 1.55,
+                  fontSize: '0.82rem',
+                  lineHeight: 1.65,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                 }}
@@ -263,7 +280,7 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 {detected.pretty}
               </Box>
             ) : (
-              <Typography variant="body2" sx={{ lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+              <Typography variant="body2" sx={{ fontSize: '0.875rem', lineHeight: 1.65, fontFamily: 'inherit', whiteSpace: 'pre-wrap' }}>
                 {snippet}
               </Typography>
             )}
@@ -275,7 +292,7 @@ function EvidenceDrawer({ open, citation, onClose }) {
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: '0.875rem' }}
+                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: '0.82rem', fontWeight: 500 }}
               >
                 Open original source <OpenInNewIcon sx={{ fontSize: 15 }} />
               </Link>

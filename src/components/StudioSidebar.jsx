@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -7,7 +7,9 @@ import {
   ListItemIcon,
   ListItemText,
   Menu,
-  MenuItem
+  MenuItem,
+  Divider,
+  Switch
 } from '@mui/material';
 import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
 import SearchIcon from '@mui/icons-material/Search';
@@ -15,10 +17,13 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import CodeIcon from '@mui/icons-material/Code';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
 import UserAvatar from './UserAvatar';
 import { clearOidcSession } from '../services/oidcAuth';
+import { getInitialDebugMode, setStoredDebugMode, subscribeDebugMode } from '../utils/debugMode';
 
 const KB_UI_URL = import.meta.env.VITE_KB_UI_URL || 'http://127.0.0.1:5174';
+const LANGFUSE_URL = import.meta.env.VITE_LANGFUSE_URL || 'http://localhost:3000';
 
 const KB_LINKS = [
   { label: 'Corpus', path: '/', icon: <GridViewOutlinedIcon sx={{ fontSize: 18 }} /> },
@@ -29,6 +34,18 @@ const KB_LINKS = [
 
 function StudioSidebar({ user }) {
   const [anchorEl, setAnchorEl] = useState(null);
+  const [debugMode, setDebugMode] = useState(getInitialDebugMode);
+  const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    return subscribeDebugMode(setDebugMode);
+  }, []);
+
+  const handleToggleDebugMode = () => {
+    const next = !debugMode;
+    setDebugMode(next);
+    setStoredDebugMode(next);
+  };
 
   const handleLogout = () => {
     setAnchorEl(null);
@@ -211,6 +228,34 @@ function StudioSidebar({ user }) {
           <MenuItem disabled sx={{ fontSize: '0.8rem', opacity: 0.8 }}>
             User: {user?.name || user?.id || '123'}
           </MenuItem>
+          {isAdmin && <Divider />}
+          {isAdmin && (
+            <MenuItem
+              onClick={handleToggleDebugMode}
+              data-testid="debug-mode-toggle"
+              sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, fontSize: '0.85rem' }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <BugReportOutlinedIcon sx={{ fontSize: 17, color: debugMode ? 'primary.main' : 'text.secondary' }} />
+                <span>Developer Trace</span>
+              </Box>
+              <Switch size="small" checked={debugMode} tabIndex={-1} disableRipple />
+            </MenuItem>
+          )}
+          {isAdmin && (
+            <MenuItem
+              component="a"
+              href={LANGFUSE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setAnchorEl(null)}
+              sx={{ fontSize: '0.85rem', gap: 1 }}
+            >
+              <OpenInNewIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+              <span>Observability (Langfuse)</span>
+            </MenuItem>
+          )}
+          <Divider />
           <MenuItem onClick={handleLogout}>Sign out</MenuItem>
         </Menu>
       </Box>
