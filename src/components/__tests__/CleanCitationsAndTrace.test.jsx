@@ -2,13 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ExecutionPathPill from '../ExecutionPathPill';
 import EvidenceDrawer from '../EvidenceDrawer';
+import RichMessageContent from '../RichMessageContent';
 import ChatArea from '../ChatArea';
 import * as api from '../../services/api';
 import { getSafeCitationUrl, resolveCitationHref } from '../../utils/citations';
+import { setStoredDebugMode } from '../../utils/debugMode';
 
 describe('Clean Citations, ExecutionPathPill, and EvidenceDrawer', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it('AC1: ExecutionPathPill renders summary, toggles aria-expanded, and handles confidence=0', () => {
@@ -88,7 +91,8 @@ describe('Clean Citations, ExecutionPathPill, and EvidenceDrawer', () => {
     expect(link.getAttribute('href')).toBe('https://example.com/doc.pdf');
   });
 
-  it('AC3: ChatArea preserves trace/refusal via SSE onFinal, caps suggested questions to 3, and opens EvidenceDrawer', async () => {
+  it('AC3: ChatArea preserves trace/refusal via SSE onFinal, caps suggested questions to 2, collapses sources, and opens EvidenceDrawer', async () => {
+    setStoredDebugMode(true);
     vi.spyOn(api, 'streamChatQuery').mockImplementation(async (_q, _headers, callbacks) => {
       callbacks.onStatus?.({ step: 'generating', label: 'Generating...' });
       callbacks.onToken?.('Streamed answer ');
@@ -141,12 +145,84 @@ describe('Clean Citations, ExecutionPathPill, and EvidenceDrawer', () => {
     });
 
     expect(screen.getByText('Q1?')).toBeTruthy();
-    expect(screen.getByText('Q3?')).toBeTruthy();
+    expect(screen.getByText('Q2?')).toBeTruthy();
+    expect(screen.queryByText('Q3?')).toBeNull();
     expect(screen.queryByText('Q4?')).toBeNull();
+
+    // Sources default to collapsed single pill ("View 1 source")
+    const sourcesToggle = screen.getByTestId('sources-toggle');
+    expect(sourcesToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(sourcesToggle.textContent).toMatch(/view 1 source/i);
+    fireEvent.click(sourcesToggle);
+    expect(sourcesToggle.getAttribute('aria-expanded')).toBe('true');
 
     fireEvent.click(screen.getByText(/\[1\] sse\.pdf · p\.2/i));
     await waitFor(() => {
       expect(screen.getByText('SSE final payload preserves trace and refusal.')).toBeTruthy();
+    });
+  });
+
+  it('AC5: Inline [1] citation marker in RichMessageContent opens EvidenceDrawer directly', async () => {
+    const onSelect = vi.fn();
+    const { unmount } = render(
+      <RichMessageContent
+        content="Hybrid search combines dense and sparse vectors [1]."
+        citations={[
+          {
+            marker: 1,
+            doc_id: 'd-inline',
+            title: 'inline_source.pdf',
+            page_no: 4,
+            snippet: 'Dense + sparse RRF fusion evidence snippet.',
+          },
+        ]}
+        onSelectCitation={onSelect}
+      />
+    );
+    fireEvent.click(screen.getByTestId('inline-citation-1'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0].title).toBe('inline_source.pdf');
+    unmount();
+
+    setStoredDebugMode(false);
+    vi.spyOn(api, 'streamChatQuery').mockImplementation(async (_q, _headers, callbacks) => {
+      callbacks.onFinal?.({
+        data: {
+          answer: 'Hybrid search combines dense and sparse vectors [1].',
+          citations: [
+            {
+              marker: 1,
+              doc_id: 'd-inline',
+              title: 'inline_source.pdf',
+              page_no: 4,
+              snippet: 'Dense + sparse RRF fusion evidence snippet.',
+            },
+          ],
+          suggested_questions: [],
+        },
+        customHeaders: { 'X-Session-Id': 'sess-inline', 'X-Request-Id': 'req-inline' },
+      });
+      return { customHeaders: { 'X-Session-Id': 'sess-inline' } };
+    });
+
+    render(
+      <ChatArea
+        selectedChat={null}
+        onNewSession={vi.fn()}
+        user={{ id: 'u-1', name: 'Jamie' }}
+      />
+    );
+
+    const input = screen.getByPlaceholderText(/type your message here/i);
+    fireEvent.change(input, { target: { value: 'How does hybrid search work?' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+
+    const inlineCit = await screen.findByTestId('inline-citation-1');
+    fireEvent.click(inlineCit);
+    await waitFor(() => {
+      expect(screen.getByTestId('evidence-snippet-body')).toHaveTextContent(
+        'Dense + sparse RRF fusion evidence snippet.'
+      );
     });
   });
 

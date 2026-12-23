@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Avatar, Box, Button, Chip, IconButton, Link, MenuItem, Paper, Select, Snackbar, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, IconButton, MenuItem, Paper, Popover, Select, Snackbar, TextField, Tooltip, Typography } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import ThumbUpAltIcon from '@mui/icons-material/ThumbUpAlt';
 import ThumbDownAltIcon from '@mui/icons-material/ThumbDownAlt';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import TuneIcon from '@mui/icons-material/Tune';
 import RichMessageContent from './RichMessageContent';
+import SourcesBar from './SourcesBar';
 import { getChatHistory, streamChatQuery, updateMessageLike } from '../services/api';
 import { keyframes, styled } from '@mui/material/styles';
 import UserAvatar from './UserAvatar';
@@ -14,7 +16,7 @@ import ThinkingIndicator from './ThinkingIndicator';
 import StreamErrorCard from './StreamErrorCard';
 import ExecutionTracePanel from './ExecutionTracePanel';
 import { getInitialDebugMode, subscribeDebugMode } from '../utils/debugMode';
-import { extractTraceAndRefusal, resolveCitationHref } from '../utils/citations';
+import { extractTraceAndRefusal } from '../utils/citations';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 
@@ -46,6 +48,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
   const [streamStage, setStreamStage] = useState('');
   const [debugMode, setDebugMode] = useState(getInitialDebugMode);
   const [activeCitation, setActiveCitation] = useState(null);
+  const [settingsAnchorEl, setSettingsAnchorEl] = useState(null);
   const [preferences, setPreferences] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('rag_user_preferences') || '{}');
@@ -594,13 +597,13 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               )}
               <Box
                 sx={{
-                  lineHeight: 1.7,
+                  lineHeight: 1.75,
                   fontSize: '0.9375rem',
                   minWidth: 0,
                   maxWidth: '100%',
                   overflowWrap: 'anywhere',
                   wordBreak: 'break-word',
-                  '& p': { mt: 0, mb: 1.25, '&:last-child': { mb: 0 } },
+                  '& p': { mt: 0, mb: 1.4, '&:last-child': { mb: 0 } },
                   '& h1, & h2, & h3, & h4': {
                     fontWeight: 700,
                     letterSpacing: '-0.015em',
@@ -699,103 +702,18 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                     </Typography>
                   </Alert>
                 ) : (
-                  <RichMessageContent content={message.response} isStreaming={isLastStreaming} />
+                  <RichMessageContent
+                    content={message.response}
+                    isStreaming={isLastStreaming}
+                    citations={message.citations}
+                    onSelectCitation={setActiveCitation}
+                  />
                 )}
 
-                {message.citations?.length > 0 && (
-                  <Box
-                    sx={{
-                      mt: 2.5,
-                      px: 1.5,
-                      py: 1,
-                      borderRadius: '10px',
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.04)'
-                          : 'rgba(14, 124, 102, 0.045)',
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 0.75,
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        mr: 0.25,
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {message.citations.length} {message.citations.length === 1 ? 'source' : 'sources'}
-                    </Typography>
-                    {message.citations.map((citation, index) => {
-                      const isObj = citation && typeof citation === 'object';
-                      const safeHref = resolveCitationHref(citation);
-                      const normalized = isObj
-                        ? { ...citation, marker: citation.marker || index + 1 }
-                        : { marker: index + 1, title: String(citation || ''), source: safeHref };
-                      const label = `[${normalized.marker}] ${normalized.title || normalized.source || 'Source'}${normalized.page_no ? ` · p.${normalized.page_no}` : ''}`;
-                      const key = normalized.chunk_id || normalized.doc_id || normalized.source || `cit-${index}`;
-                      return (
-                        <Box
-                          key={key}
-                          sx={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 0.35,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Chip
-                            size="small"
-                            clickable
-                            title={label}
-                            onClick={() => setActiveCitation(normalized)}
-                            label={label}
-                            sx={{
-                              border: '1px solid',
-                              borderColor: 'divider',
-                              bgcolor: 'background.paper',
-                              color: 'text.primary',
-                              fontSize: '0.73rem',
-                              height: 24,
-                              borderRadius: '7px',
-                              maxWidth: 210,
-                              transition: 'all 140ms ease',
-                              '&:hover': {
-                                bgcolor: (theme) =>
-                                  theme.palette.mode === 'dark'
-                                    ? 'rgba(20, 184, 166, 0.16)'
-                                    : 'rgba(14, 124, 102, 0.08)',
-                                borderColor: 'primary.main',
-                              },
-                              '& .MuiChip-label': {
-                                px: 1,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              },
-                            }}
-                          />
-                          {safeHref && (
-                            <Link
-                              href={safeHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={label}
-                              sx={{ fontSize: '0.72rem', color: 'primary.main', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
-                            >
-                              ↗
-                            </Link>
-                          )}
-                        </Box>
-                      );
-                    })}
-                  </Box>
-                )}
+                <SourcesBar
+                  citations={message.citations}
+                  onSelectCitation={setActiveCitation}
+                />
 
                 {message.stopped && (
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
@@ -940,43 +858,52 @@ function ChatArea({ selectedChat, onNewSession, user }) {
     }}>
       <Box
         sx={{
-          px: 3,
-          py: 1.5,
+          px: { xs: 2, md: 3 },
+          py: 1.25,
           borderBottom: 1,
           borderColor: 'divider',
           bgcolor: 'background.paper',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
           flexShrink: 0
         }}
       >
-        <Box>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-            AI Chat
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Grounded in your knowledge base
-          </Typography>
-        </Box>
-        <Typography
-          variant="caption"
+        <Box
           sx={{
-            color: 'text.secondary',
-            fontSize: '0.72rem',
-            display: { xs: 'none', sm: 'block' }
+            maxWidth: 780,
+            width: '100%',
+            mx: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
           }}
         >
-          Grounded answers
-        </Typography>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+              AI Chat
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Grounded in your knowledge base
+            </Typography>
+          </Box>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              fontSize: '0.72rem',
+              display: { xs: 'none', sm: 'block' }
+            }}
+          >
+            Grounded answers
+          </Typography>
+        </Box>
       </Box>
       <Box
         ref={messagesContainerRef}
         sx={{
           flexGrow: 1,
           overflow: 'auto',
-          p: 3,
+          px: { xs: 2, md: 3 },
+          py: 3,
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
@@ -1151,16 +1078,23 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                   </Box>
                 )}
 
-            {/* Suggested Questions (KEEP EXPLORING list pattern) */}
-            {message.suggested_questions?.length > 0 && (
-              <Box sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                ml: '42px',
-                mt: 2.75,
-                mb: 3.5,
-                maxWidth: 680,
-              }}>
+            {/* Suggested Questions: only under the latest completed answer; collapses once the next question is sent */}
+            {!isLoading &&
+              index === messages.length - 1 &&
+              !message.error &&
+              !message.stopped &&
+              message.suggested_questions?.length > 0 && (
+              <Box
+                data-testid="keep-exploring-panel"
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  ml: '42px',
+                  mt: 2.25,
+                  mb: 3,
+                  maxWidth: 680,
+                }}
+              >
                 <Typography
                   variant="caption"
                   sx={{
@@ -1174,7 +1108,7 @@ function ChatArea({ selectedChat, onNewSession, user }) {
                 >
                   Keep exploring
                 </Typography>
-                {message.suggested_questions.slice(0, 3).map((question, idx) => (
+                {message.suggested_questions.slice(0, 2).map((question, idx) => (
                   <Button
                     key={idx}
                     variant="text"
@@ -1256,34 +1190,102 @@ function ChatArea({ selectedChat, onNewSession, user }) {
         <Box sx={{ maxWidth: 780, width: '100%', mx: 'auto' }}>
           <Box
             data-testid="user-preferences-bar"
-            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 0.75, px: 0.5 }}
+            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.75, px: 0.5 }}
           >
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, fontSize: '0.72rem' }}>
-              Preferences:
-            </Typography>
-            <Select
-              size="small"
-              value={preferences.style}
-              onChange={(e) => updatePreference('style', e.target.value)}
-              aria-label="Response style"
-              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
-            >
-              <MenuItem value="auto">Style: Auto</MenuItem>
-              <MenuItem value="concise">Style: Concise</MenuItem>
-              <MenuItem value="detailed">Style: Detailed</MenuItem>
-              <MenuItem value="executive">Style: Executive</MenuItem>
-            </Select>
-            <Select
-              size="small"
-              value={preferences.language}
-              onChange={(e) => updatePreference('language', e.target.value)}
-              aria-label="Output language"
-              sx={{ height: 26, fontSize: '0.74rem', borderRadius: '8px', bgcolor: 'background.paper' }}
-            >
-              <MenuItem value="auto">Lang: Auto</MenuItem>
-              <MenuItem value="en">Lang: English</MenuItem>
-              <MenuItem value="zh-CN">Lang: Chinese</MenuItem>
-            </Select>
+            {(() => {
+              const styleLabels = { auto: 'Auto', concise: 'Concise', detailed: 'Detailed', executive: 'Executive' };
+              const langLabels = { auto: 'Auto', en: 'English', 'zh-CN': 'Chinese' };
+              const summary = `${styleLabels[preferences.style] || 'Auto'} · ${langLabels[preferences.language] || 'Auto'}`;
+              return (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label="Answer settings"
+                    aria-expanded={Boolean(settingsAnchorEl)}
+                    onClick={(e) => setSettingsAnchorEl(e.currentTarget)}
+                    startIcon={<TuneIcon sx={{ fontSize: 14 }} />}
+                    sx={{
+                      height: 26,
+                      px: 1.25,
+                      borderRadius: '999px',
+                      borderColor: 'divider',
+                      bgcolor: 'background.paper',
+                      color: 'text.secondary',
+                      fontSize: '0.73rem',
+                      fontWeight: 500,
+                      textTransform: 'none',
+                      '&:hover': {
+                        borderColor: 'primary.main',
+                        color: 'text.primary',
+                        bgcolor: 'background.paper',
+                      },
+                    }}
+                  >
+                    Answer settings · {summary}
+                  </Button>
+                  <Popover
+                    open={Boolean(settingsAnchorEl)}
+                    anchorEl={settingsAnchorEl}
+                    onClose={() => setSettingsAnchorEl(null)}
+                    anchorOrigin={{ vertical: 'top', horizontal: 'left' }}
+                    transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                    slotProps={{
+                      paper: {
+                        sx: {
+                          p: 2,
+                          mb: 1,
+                          minWidth: 230,
+                          borderRadius: '12px',
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 1.5,
+                        },
+                      },
+                    }}
+                  >
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.primary', fontSize: '0.76rem' }}>
+                      Answer settings
+                    </Typography>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                        Response style
+                      </Typography>
+                      <Select
+                        size="small"
+                        value={preferences.style}
+                        onChange={(e) => updatePreference('style', e.target.value)}
+                        aria-label="Response style"
+                        sx={{ height: 32, fontSize: '0.8rem', borderRadius: '8px' }}
+                      >
+                        <MenuItem value="auto">Style: Auto</MenuItem>
+                        <MenuItem value="concise">Style: Concise</MenuItem>
+                        <MenuItem value="detailed">Style: Detailed</MenuItem>
+                        <MenuItem value="executive">Style: Executive</MenuItem>
+                      </Select>
+                    </Box>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                        Output language
+                      </Typography>
+                      <Select
+                        size="small"
+                        value={preferences.language}
+                        onChange={(e) => updatePreference('language', e.target.value)}
+                        aria-label="Output language"
+                        sx={{ height: 32, fontSize: '0.8rem', borderRadius: '8px' }}
+                      >
+                        <MenuItem value="auto">Lang: Auto</MenuItem>
+                        <MenuItem value="en">Lang: English</MenuItem>
+                        <MenuItem value="zh-CN">Lang: Chinese</MenuItem>
+                      </Select>
+                    </Box>
+                  </Popover>
+                </>
+              );
+            })()}
           </Box>
           <TextField
             fullWidth
@@ -1321,18 +1323,38 @@ function ChatArea({ selectedChat, onNewSession, user }) {
               endAdornment: (
                 <Box sx={{ display: 'flex', gap: 1, mr: 0.5, alignItems: 'center' }}>
                   {isLoading ? (
-                    <IconButton
+                    <Button
                       type="button"
+                      size="small"
+                      variant="outlined"
                       aria-label="Stop generating"
                       onClick={handleStopStreaming}
+                      startIcon={<StopCircleOutlinedIcon sx={{ fontSize: 16 }} />}
                       sx={{
-                        bgcolor: 'action.hover',
-                        color: 'text.primary',
-                        '&:hover': { bgcolor: 'action.selected' }
+                        borderRadius: '999px',
+                        px: 1.5,
+                        py: 0.45,
+                        textTransform: 'none',
+                        fontWeight: 600,
+                        fontSize: '0.78rem',
+                        whiteSpace: 'nowrap',
+                        borderColor: 'error.main',
+                        color: 'error.main',
+                        bgcolor: (theme) =>
+                          theme.palette.mode === 'dark'
+                            ? 'rgba(239, 68, 68, 0.12)'
+                            : 'rgba(239, 68, 68, 0.06)',
+                        '&:hover': {
+                          borderColor: 'error.dark',
+                          bgcolor: (theme) =>
+                            theme.palette.mode === 'dark'
+                              ? 'rgba(239, 68, 68, 0.2)'
+                              : 'rgba(239, 68, 68, 0.12)',
+                        },
                       }}
                     >
-                      <StopCircleOutlinedIcon />
-                    </IconButton>
+                      Stop generating
+                    </Button>
                   ) : (
                     <IconButton
                       type="submit"
@@ -1364,9 +1386,9 @@ function ChatArea({ selectedChat, onNewSession, user }) {
           <Typography
             variant="caption"
             color="text.secondary"
-            sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontSize: '0.7rem' }}
+            sx={{ display: 'block', textAlign: 'center', mt: 0.75, fontSize: '0.7rem', minHeight: 16 }}
           >
-            {isLoading ? 'Generating response… Stop or wait to send' : 'Enter to send · Shift+Enter for new line'}
+            {isLoading ? 'Draft your next message while waiting' : 'Enter to send · Shift+Enter for new line'}
           </Typography>
         </Box>
       </Box>
