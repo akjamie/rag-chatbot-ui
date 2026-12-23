@@ -121,6 +121,9 @@ describe('Typed SSE Client and Dual-Layer History (AC1, AC2)', () => {
       expect(screen.getByText(/Grounded answer\./i)).toBeInTheDocument();
     });
 
+    // Expand collapsed sources bar to inspect rendered citations
+    fireEvent.click(screen.getByTestId('sources-toggle'));
+
     // Safe HTTPS link renders as anchor
     const safeLink = screen.getByRole('link', { name: /Safe HTTPS/i });
     expect(safeLink).toHaveAttribute('href', 'https://example.com/doc.pdf');
