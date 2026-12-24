@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.1.0] - 2026-12-24
+
+### Added
+- **Collapsible `SourcesBar` & Clickable Inline `[n]` Citations**: Added `src/components/SourcesBar.jsx` (`View N sources` expandable drawer-friendly list with hostnames/pages) and made inline `[1]`/`[2]` markers in `RichMessageContent.jsx` open `EvidenceDrawer` directly (memoized `components` + `isStreamingRef` to avoid detaching buttons on stream completion).
+- **Admin Developer Trace Toggle & Langfuse Link**: Added admin-only `Developer Trace` switch and `Observability (Langfuse)` link in sidebar menus (`ChatHistory.jsx`, `StudioSidebar.jsx`).
+- **GitHub Actions CI**: Added `.github/workflows/ci.yml` running `npm ci`, `npm test`, and `npm run build` on Node 20.
+- **Environment Template**: Added secret-free `.env.example`.
+
+### Changed
+- **OIDC-Only Login**: Removed legacy Demo login mode from `src/pages/LoginPage.jsx`.
+- **Multi-Turn Chat Rhythm & Readability**: Unified centered axis (`maxWidth: 780`) across chat sub-header, messages, and composer; tuned paragraph spacing/line-height (`1.75`) for long Chinese answers; consolidated duplicate generating messages into a single `ThinkingIndicator` paired with an explicit `Stop generating` pill button.
+- **Latest-Turn Follow-Ups & `Answer settings` Popover**: Scoped `KEEP EXPLORING` (max 2 items) to the latest completed non-error turn and folded Style/Language selects into an `Answer settings · Style · Lang` popover with live status echo.
+- **Viewport-Safe Toast & Typography**: Switched session deletion toast to viewport `fixed` bottom-center and unified `EvidenceDrawer` typography scale.
+
+### Fixed
+- **New Chat Session Reset**: Added `chatResetKey` in `src/pages/ChatPage.jsx` so clicking **New chat** always resets `ChatArea` even when `selectedChat` was already `null`.
+
 ## [2.0.0] - 2026-12-21
 
 ### Added
